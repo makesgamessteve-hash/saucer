@@ -13,6 +13,8 @@ return {
     { id = "velari_spice", name = "Velari ember spice", origin = "alien" },
     { id = "sunfruit",     name = "Oquun sunfruit",     origin = "alien" },
     { id = "glowcap",      name = "Glowcap mushrooms",  origin = "alien" },
+    { id = "moonpear",     name = "Moonpear",           origin = "alien" },
+    { id = "pet_crumbs",   name = "Pet crumbs",         origin = "alien" },
   },
   recipes = {
     { id = "snack", name = "Quick snack", needs = {}, buffs = { fed = 5 },
@@ -27,5 +29,7 @@ return {
       text = "A sunfruit omelette. Well fed and steady: the hull mends twice as fast." },
     { id = "glowcap_stew", name = "Glowcap stew", needs = { noodles = 1, glowcap = 1 }, buffs = { keen = 8, calm = 8 },
       text = "A bowl of glowing stew. Keen and calm." },
+    { id = "moonpear_cordial", name = "Moonpear cordial", needs = { moonpear = 1 }, buffs = { calm = 6 },
+      text = "A cup of moonpear cordial. Calm: Scanner and Jammer recharge faster." },
   },
 }

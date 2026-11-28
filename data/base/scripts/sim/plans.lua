@@ -461,6 +461,8 @@ function M.commit(state, actor, partial, ctx)
     return false, "someone is standing in the way"
   end
   local prev = copy_stored(host.home and host.home.plan)
+  -- cabin lights can change how fast a pot grows; freeze the open interval first
+  require("sim.garden").bake_all(state, host)
   lay.push_undo(host, { typ = "plan", from = prev })
   local h = host.home
   local rev = ((prev and prev.rev) or 0) + 1

@@ -29,4 +29,18 @@ return {
   { kind = "seed", id = "glowmoss", n = 2 },
   { kind = "seed", id = "sunvine", n = 2 },
   { kind = "seed", id = "emberleaf", n = 2 },
+  -- add-home-garden-2: grow-slot furniture, a lamp, and the later species
+  { kind = "furniture", id = "pot" },
+  { kind = "furniture", id = "planter_box" },
+  { kind = "furniture", id = "hydro_rack" },
+  { kind = "furniture", id = "grow_lamp" },
+  { kind = "seed", id = "lantern", n = 2 },
+  { kind = "seed", id = "pearlpod", n = 2 },
+  { kind = "seed", id = "coppercap", n = 2 },
+  { kind = "seed", id = "dustfern", n = 2 },
+  { kind = "seed", id = "ribbonkelp", n = 2 },
+  { kind = "seed", id = "nightvine", n = 2 },
+  { kind = "seed", id = "singbulb", n = 2 },
+  { kind = "seed", id = "glassbloom", n = 2 },
+  { kind = "seed", id = "choir", n = 2 },
 }

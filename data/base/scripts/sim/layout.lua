@@ -3,7 +3,8 @@
 -- base table in saucer/interior.lua is shared. When a player has moved a
 -- built-in, or applied a room plan, of(p) returns a copy. p.home is created
 -- on first use so a game that never edits and never applies a plan keeps its
--- hashes (VERSION stays 25; p.home.plan is absent until a plan is accepted).
+-- hashes (VERSION stays 25; p.home.plan is absent until a plan is accepted,
+-- and p.home.pots until someone plants, composts or pockets a seed).
 local data = require("lib.data")
 local M = {}
 

@@ -98,6 +98,62 @@ function LOOK.crystal(d)
            P("cone", { c = { 0.12, 0.12, 0.05 }, r = 0.08, r1 = 0, h = 0.6, seg = 5, color = d.color, emissive = 0.9 }),
            P("cone", { c = { -0.1, 0.12, -0.08 }, r = 0.07, r1 = 0, h = 0.45, seg = 5, color = d.color, emissive = 0.9 }) }
 end
+function LOOK.pot(d)
+  local r = d.size[1] / 2
+  return {
+    cyl(0, 0, 0, r * 0.72, 0.08, 10, darker(d.color, 0.7)),
+    cyl(0, 0.08, 0, r * 0.85, d.h - 0.14, 12, d.color),
+    cyl(0, d.h - 0.08, 0, r, 0.08, 12, darker(d.color, 1.15)),
+    cyl(0, d.h - 0.1, 0, r * 0.72, 0.06, 10, { 0.28, 0.18, 0.1 }),
+  }
+end
+function LOOK.planterbox(d)
+  local w, dd = d.size[1] / 2, d.size[2] / 2
+  return {
+    box(-w, 0, -dd, w, d.h, dd, d.color),
+    box(-w + 0.06, d.h - 0.08, -dd + 0.06, w - 0.06, d.h, dd - 0.06, { 0.3, 0.2, 0.12 }),
+    box(-w, d.h - 0.04, -dd, w, d.h + 0.04, -dd + 0.05, darker(d.color, 0.75)),
+    box(-w, d.h - 0.04, dd - 0.05, w, d.h + 0.04, dd, darker(d.color, 0.75)),
+  }
+end
+function LOOK.rack(d)
+  local w, dd = d.size[1] / 2, d.size[2] / 2
+  local steel = { 0.78, 0.82, 0.86 }
+  local out = {
+    box(-w, 0, -dd, -w + 0.05, d.h, -dd + 0.05, steel),
+    box(w - 0.05, 0, -dd, w, d.h, -dd + 0.05, steel),
+    box(-w, 0, dd - 0.05, -w + 0.05, d.h, dd, steel),
+    box(w - 0.05, 0, dd - 0.05, w, d.h, dd, steel),
+    box(-w, 0, -dd, w, 0.06, dd, steel),
+    box(-w + 0.12, d.h - 0.14, -dd, w - 0.12, d.h - 0.05, -dd + 0.07, { 0.3, 1.0, 0.45 }, 1),
+  }
+  for i = 0, 3 do
+    local x = -w + 0.28 + i * (2 * w - 0.56) / 3
+    out[#out + 1] = box(x - 0.16, 0.42, -dd + 0.05, x + 0.16, 0.5, dd - 0.05, { 0.12, 0.42, 0.5 }, 0.35)
+    out[#out + 1] = box(x - 0.12, 0.5, -dd + 0.08, x + 0.12, 0.56, dd - 0.08, { 0.35, 0.95, 0.75 }, 0.85)
+    out[#out + 1] = box(x - 0.015, 0.1, -0.015, x + 0.015, 0.42, 0.015, { 0.45, 0.9, 0.85 }, 0.4)
+  end
+  return out
+end
+function LOOK.growlamp(d)
+  local r = d.size[1] / 2
+  return {
+    cyl(0, 0, 0, r, 0.06, 8, DARK),
+    cyl(0, 0.06, 0, 0.04, d.h - 0.36, 6, STEEL),
+    box(-r * 1.35, d.h - 0.22, -r * 0.85, r * 1.35, d.h - 0.04, r * 0.85, { 0.1, 0.12, 0.14 }),
+    box(-r * 1.15, d.h - 0.28, -r * 0.65, r * 1.15, d.h - 0.2, r * 0.65, d.color, 1),
+    P("sphere", { c = { 0, d.h - 0.36, 0 }, r = 0.07, h = 0.07, seg = 8, rings = 3, color = d.color, emissive = 1 }),
+  }
+end
+function LOOK.bouquet(d)
+  local c = d.color
+  return {
+    cyl(0, 0, 0, 0.06, 0.22, 6, { 0.35, 0.28, 0.18 }),
+    P("sphere", { c = { 0, 0.32, 0 }, r = 0.1, h = 0.1, seg = 6, rings = 2, color = c, emissive = 0.25 }),
+    P("sphere", { c = { 0.08, 0.38, 0.02 }, r = 0.07, h = 0.07, seg = 6, rings = 2, color = { 1, 0.8, 0.3 }, emissive = 0.3 }),
+    P("sphere", { c = { -0.07, 0.36, -0.02 }, r = 0.07, h = 0.07, seg = 6, rings = 2, color = { 0.5, 0.8, 1 }, emissive = 0.3 }),
+  }
+end
 M.LOOK = LOOK
 
 function M.furniture(def)
@@ -108,24 +164,132 @@ function M.furniture(def)
   return { parts = f(def) }
 end
 
--- a plant on a bed at growth stage 1..4 (1 = seed: a few dots of green)
-function M.plant(seed, stage)
-  local c = seed.color
+-- a plant at growth stage 1..4. Each `look` is a different silhouette so the
+-- twelve species read apart in a row of pots. Stage 1 is the seed.
+local PLANT = {}
+local function stem(h, col, r)
+  return cyl(0, 0, 0, r or 0.035, h, 6, { 0.22, 0.45, 0.22 })
+end
+local function head(x, y, z, r, h, col, em)
+  return P("sphere", { c = { x, y, z }, r = r, h = h or r, seg = 8, rings = 3, color = col, emissive = em or 0.2 })
+end
+function PLANT.moss(_, stage, col)
+  local n = stage <= 1 and 3 or (3 + stage)
   local out = {}
-  if stage <= 1 then
-    for k = 0, 2 do out[#out + 1] = box(-0.2 + k * 0.2, 0, -0.03, -0.16 + k * 0.2, 0.05, 0.01, { 0.35, 0.7, 0.3 }) end
-    return { parts = out }
+  for k = 0, n - 1 do
+    local a = k * 1.3
+    local rad = stage <= 1 and 0.07 or (0.09 + stage * 0.025)
+    out[#out + 1] = head(saucer.math.cos(a) * 0.1, 0.08 + stage * 0.045, saucer.math.sin(a) * 0.08,
+      rad, rad * 0.65, col, stage >= 4 and 0.95 or 0.55)
   end
-  local h = ({ 0.25, 0.55, 0.8 })[stage - 1]
-  for k = 0, 2 do
-    local x = -0.35 + k * 0.35
-    out[#out + 1] = P("cone", { c = { x, 0, 0 }, r = 0.14, r1 = 0, h = h, seg = 6, color = { 0.3, 0.7, 0.35 } })
-    if stage >= 3 then
-      out[#out + 1] = P("sphere", { c = { x, h * 0.85, 0 }, r = 0.09 + (stage - 3) * 0.04, h = 0.08, seg = 6, rings = 2,
-                                    color = c, emissive = seed.look == "moss" and 0.9 or 0.3 })
-    end
+  return out
+end
+function PLANT.vine(_, stage, col)
+  local h = ({ 0.12, 0.35, 0.6, 0.85 })[stage]
+  local out = { stem(h, col, 0.03) }
+  for k = 1, stage + 1 do
+    local y = h * k / (stage + 1)
+    local s = (k % 2 == 0) and 1 or -1
+    out[#out + 1] = P("cone", { c = { s * 0.02, y, 0 }, r = 0.09, r1 = 0.01, h = 0.12, seg = 5, color = { 0.3, 0.65, 0.25 } })
+    if stage >= 3 then out[#out + 1] = head(s * 0.12, y + 0.08, 0, 0.06 + (stage - 3) * 0.02, 0.07, col, 0.35) end
   end
-  return { parts = out }
+  return out
+end
+function PLANT.leaf(_, stage, col)
+  local h = ({ 0.1, 0.28, 0.5, 0.75 })[stage]
+  local out = { stem(h * 0.7, col, 0.04) }
+  for k = 0, stage do
+    local s = (k % 2 == 0) and 1 or -1
+    out[#out + 1] = P("cone", { c = { s * 0.08, 0.08 + k * 0.12, 0 }, r = 0.16, r1 = 0.02, h = 0.08, seg = 4,
+      color = k == stage and col or { 0.85, 0.28, 0.16 } })
+  end
+  return out
+end
+function PLANT.gourd(_, stage, col)
+  local h = ({ 0.16, 0.28, 0.4, 0.48 })[stage]
+  local r = ({ 0.07, 0.1, 0.13, 0.16 })[stage]
+  return { stem(h * 0.7, col, 0.03), head(0, h * 0.55, 0, r, r * 0.75, col, stage >= 4 and 0.8 or 0.25),
+           head(r * 0.7, h * 0.35, 0.02, r * 0.45, r * 0.4, darker(col, 0.85), 0.3) }
+end
+function PLANT.pod(_, stage, col)
+  local out = { stem(0.15 + stage * 0.08, col, 0.03) }
+  for k = 0, stage do
+    out[#out + 1] = head((k - 1) * 0.09, 0.2 + stage * 0.06, (k % 2) * 0.05, 0.07 + stage * 0.015, 0.09, col, 0.25)
+  end
+  return out
+end
+function PLANT.cap(_, stage, col)
+  local h = ({ 0.08, 0.22, 0.38, 0.55 })[stage]
+  return {
+    cyl(0, 0, 0, 0.04, h, 6, { 0.9, 0.86, 0.7 }),
+    cyl(0, h, 0, 0.08 + stage * 0.04, 0.06 + stage * 0.02, 8, col),
+    cyl(0, h + 0.02, 0, 0.05 + stage * 0.02, 0.04, 6, darker(col, 1.2)),
+  }
+end
+function PLANT.fern(_, stage, col)
+  local out = {}
+  local n = 2 + stage
+  for k = 0, n - 1 do
+    local a = (k / n) * 6.0
+    local len = 0.08 + stage * 0.08
+    out[#out + 1] = P("cone", { c = { saucer.math.cos(a) * 0.04, 0.02, saucer.math.sin(a) * 0.04 },
+      r = 0.02, r1 = 0.1 + stage * 0.02, h = len, seg = 4, color = col })
+  end
+  return out
+end
+function PLANT.kelp(_, stage, col)
+  local h = ({ 0.15, 0.4, 0.7, 1.0 })[stage]
+  local out = {}
+  for k = -1, 1 do
+    out[#out + 1] = box(-0.03 + k * 0.08, 0, -0.02, 0.03 + k * 0.08, h * (0.7 + k * 0.1), 0.02, col, stage >= 4 and 0.4 or 0.1)
+  end
+  return out
+end
+function PLANT.vineglow(_, stage, col)
+  local h = ({ 0.12, 0.35, 0.6, 0.9 })[stage]
+  local out = { stem(h, col, 0.025) }
+  for k = 1, stage + 2 do
+    local y = h * k / (stage + 2)
+    local s = (k % 2 == 0) and 1 or -1
+    out[#out + 1] = head(s * 0.1, y, 0, 0.045, 0.045, col, 0.9)
+    out[#out + 1] = box(0, y - 0.04, -0.01, s * 0.1, y, 0.01, { 0.2, 0.15, 0.35 })
+  end
+  return out
+end
+function PLANT.bulb(_, stage, col)
+  local h = ({ 0.1, 0.28, 0.45, 0.62 })[stage]
+  local r = 0.06 + stage * 0.05
+  return {
+    stem(h, col, 0.03),
+    head(0, h + r * 0.4, 0, r, r * 0.85, col, stage >= 3 and 0.85 or 0.3),
+    cyl(0, h + r * 0.9, 0, r * 1.15, 0.02, 8, darker(col, 1.3)),
+  }
+end
+function PLANT.crystal(_, stage, col)
+  local h = ({ 0.1, 0.28, 0.48, 0.7 })[stage]
+  local out = {}
+  for k = 0, stage do
+    local x = (k - 1) * 0.08
+    out[#out + 1] = P("cone", { c = { x, 0, 0 }, r = 0.06, r1 = 0, h = h * (0.7 + (k % 2) * 0.3), seg = 5, color = col, emissive = 0.55 })
+  end
+  return out
+end
+function PLANT.puff(_, stage, col)
+  local out = {}
+  local n = stage + 1
+  for k = 0, n - 1 do
+    out[#out + 1] = head((k - n / 2) * 0.08, 0.08 + (k % 2) * 0.1 + stage * 0.04, 0,
+      0.08 + stage * 0.02, 0.07, col, stage >= 4 and 0.6 or 0.2)
+  end
+  return out
+end
+function M.plant(seed, stage)
+  stage = math.max(1, math.min(4, stage or 1))
+  local col = seed.color or { 0.4, 0.8, 0.4 }
+  local look = PLANT[seed.look] or PLANT.leaf
+  local parts = look(seed, stage, col)
+  if #parts == 0 then parts[1] = box(-0.05, 0, -0.05, 0.05, 0.08, 0.05, col) end
+  return { parts = parts }
 end
 
 -- the trophy standing for a displayed find (tinted per category by the view)
