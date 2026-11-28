@@ -68,15 +68,18 @@ look_local(p, { 0.4, 2.35, 2.4 }, { -6.2, 1.35, -0.2 }, 64)
 shot("03_dome_walled")
 
 plans.swap_rooms(T.state(), p, "Bedroom", "Bathroom", ctx)
-p.body = avatar.new(layout.of(p), { -0.2, -3.0, 1.5 }, 0)
-look_local(p, { -0.2, -1.15, 1.5 }, { -4.6, -1.7, 4.4 }, 62)
+p.body = avatar.new(layout.of(p), { -3.2, -3.0, 2.4 }, 0)
+look_local(p, { -0.4, -1.2, 1.6 }, { -4.4, -1.8, 4.2 }, 62)
 shot("04_lower_swapped")
 
-plans.apply(T.state(), p, {
+-- stand clear of the divider so the repaint is not refused
+local ok, why = plans.apply(T.state(), p, {
   finish = { room = "Bedroom", floor = "coral", wall = "obsidian", tint = "cool" },
 }, ctx)
-T.wait(4)
-look_local(p, { -0.6, -1.05, 1.7 }, { -4.4, -0.6, 4.2 }, 58)
+saucer.log.info("room_plans finish " .. tostring(ok) .. " " .. tostring(why or ""))
+T.wait(6)
+-- low eye so the coral floor, dark hull and blue cabin light are all in frame
+look_local(p, { -1.2, -1.55, 1.8 }, { -4.2, -2.2, 3.6 }, 70)
 shot("05_bedroom_refinished")
 
 saucer.log.info("room_plans: wrote " .. D)

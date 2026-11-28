@@ -456,7 +456,7 @@ describe("planner rows and meshes", function()
     local cool = false
     for _, part in ipairs(deck.parts) do
       local c = part.color
-      if c and part.emissive and c[1] > 0.35 and c[1] < 0.5 and c[2] > 0.6 and c[2] < 0.72 and c[3] > 0.65 and c[3] < 0.78 then
+      if c and part.emissive and math.abs(c[1] - 0.40) < 0.05 and math.abs(c[2] - 0.72) < 0.05 and math.abs(c[3] - 1) < 0.05 then
         cool = true
       end
     end

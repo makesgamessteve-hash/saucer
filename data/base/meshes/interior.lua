@@ -502,6 +502,32 @@ end
 -- add-dock-land-eva: the lower deck's wall is 24 panels round the deck, with the
 -- aft panel left out for the hull door: a frame (posts, lintel, sill) and a lit
 -- strip round the opening. The door's sliding leaves are drawn by view/gear.lua.
+-- a finish whose box contains (x, z) on this deck, or nil. No finishes: callers keep the stock colour.
+local function finish_at(L, deck, x, z)
+  local fins = L.finishes
+  if not fins then return nil end
+  for i = 1, #fins do
+    local f = fins[i]
+    if f.deck == deck and f.box then
+      local b = f.box
+      if x >= b[1] and x <= b[3] and z >= b[2] and z <= b[4] then return f end
+    end
+  end
+  return nil
+end
+
+local function tint_at(L, deck, x, z, col)
+  local f = finish_at(L, deck, x, z)
+  if f and f.tint then return { f.tint[1], f.tint[2], f.tint[3] } end
+  return col
+end
+
+local function wall_col(L, deck, x, z, col)
+  local f = finish_at(L, deck, x, z)
+  if f and f.wall_color then return f.wall_color end
+  return col
+end
+
 local function lower_wall(out, L)
   local d2 = L.decks[2]
   local R = d2.radius + 0.2
@@ -511,7 +537,9 @@ local function lower_wall(out, L)
   for k = 0, 23 do
     local a = sm.tau * k / 24
     if not (T and k == 12) then
-      out[#out + 1] = P("box", { min = { -w / 2, 0, -0.1 }, max = { w / 2, h, 0.1 }, color = { 0.78, 0.76, 0.70 },
+      local px, pz = sm.sin(a) * (R - 0.8), sm.cos(a) * (R - 0.8)
+      out[#out + 1] = P("box", { min = { -w / 2, 0, -0.1 }, max = { w / 2, h, 0.1 },
+                                 color = wall_col(L, 2, px, pz, { 0.78, 0.76, 0.70 }),
                                  pos = { sm.sin(a) * R, d2.floor, sm.cos(a) * R }, yaw = a })
     end
   end
@@ -641,23 +669,6 @@ local function stairs(out, L)
     out[#out + 1] = box(st.low + i * run, top - 0.12, st.z0, st.low + (i + 1) * run, top, st.z1,
                         i % 2 == 0 and { 0.5, 0.42, 0.34 } or { 0.56, 0.47, 0.38 })
   end
-end
-
--- a cabin-light tint for a finished room, or the original colour when none applies
-local function tint_at(L, deck, x, z, col)
-  local fins = L.finishes
-  if not fins then return col end
-  for i = 1, #fins do
-    local f = fins[i]
-    if f.tint and f.deck == deck and f.box then
-      local b = f.box
-      if x >= b[1] and x <= b[3] and z >= b[2] and z <= b[4] then
-        local t = f.tint
-        return { col[1] * t[1], col[2] * t[2], col[3] * t[3] }
-      end
-    end
-  end
-  return col
 end
 
 local function lights(out, L, only)
@@ -887,7 +898,7 @@ local function group(L, gid)
         local x1, z1 = math.min(b[3] - 0.06, R), math.min(b[4] - 0.06, R)
         if x1 > x0 and z1 > z0 then
           local y = deck.floor
-          local p = box(x0, y + 0.004, z0, x1, y + 0.018, z1, fin.floor_color or { 0.8, 0.8, 0.8 })
+          local p = box(x0, y + 0.02, z0, x1, y + 0.045, z1, fin.floor_color or { 0.8, 0.8, 0.8 })
           p.mat = fin.floor_mat or "floor"
           p.uv = 0.35
           out[#out + 1] = p
