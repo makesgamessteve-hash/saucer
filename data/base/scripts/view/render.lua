@@ -422,6 +422,28 @@ function M.decor(v, A, o, d, state)
       v:mesh(m, { pos = at(d, { pc.x, y, pc.z }), yaw = d.yaw + yaw, roll = d.roll,
                   scale = d.scale })
       n = n + 1
+      local pots = o.home and o.home.pots
+      local rec = pots and pots.pieces and pots.pieces[pc.id]
+      local cdef = rec and require("sim.garden").container(pc.kind)
+      if cdef then
+        local garden = require("sim.garden")
+        local offs = garden.slot_offsets(cdef)
+        local cy, sy = sm.cos(yaw), sm.sin(yaw)
+        for s = 1, cdef.slots do
+          local slot = rec[s]
+          local sp = slot and slot.species and garden.species(slot.species)
+          local off = offs[s]
+          if sp and off then
+            local stg = garden.stage(state, o, pc.id, s)
+            local pm = decor_mesh("sp:" .. slot.species .. ":" .. stg, function() return fm.plant(sp, stg) end)
+            local ox = off[1] * cy + off[3] * sy
+            local oz = -off[1] * sy + off[3] * cy
+            v:mesh(pm, { pos = at(d, { pc.x + ox, y + off[2], pc.z + oz }), yaw = d.yaw + yaw,
+                         roll = d.roll, scale = d.scale })
+            n = n + 1
+          end
+        end
+      end
     end
   end
   for slot, it in pairs(D.display) do

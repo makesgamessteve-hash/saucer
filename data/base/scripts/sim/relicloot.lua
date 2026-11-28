@@ -130,4 +130,13 @@ function M.apply(site, ruin)
   return ruin
 end
 
+-- a dormant seed in a relic vault. A pure function of the site seed, drawn from
+-- its own child so the hall and warren rolls are untouched. Nothing is added
+-- to the slot list; the player pockets it from the garden once they have
+-- taken a find here.
+function M.dormant(site)
+  if not site or not site.relic or not site.seed then return nil end
+  return require("sim.garden").relic_species(site)
+end
+
 return M

@@ -182,6 +182,17 @@ function M.start(state, p, ctx)
 end
 
 function M.landed(p) return p.berth and p.berth.phase == "landed" or false end
+
+-- a flora seed from the body under the gear. Pure: pocketing it is garden.claim.
+-- Nil unless the saucer is actually down on a city world, so a flyby changes nothing.
+function M.flora(state, p)
+  if not M.landed(p) then return nil end
+  local idx = p.berth.site
+  local site = state.sector and state.sector.sites and state.sector.sites[idx]
+  local id = require("sim.garden").planet_species(site)
+  if not id then return nil end
+  return id, idx
+end
 function M.anchored(p) return p.berth ~= nil and p.berth ~= false end
 
 local function smooth(t) return t * t * (3 - 2 * t) end

@@ -357,4 +357,11 @@ function M.panel_rows(state, p, site, ruin, panel)
   return rows
 end
 
+-- what the market district is selling as seed this visit. Pure, and on its own
+-- child seed, so district loot rolls stay as they were.
+function M.market_seed(site)
+  if not site or not site.city or not site.seed then return nil end
+  return require("sim.garden").city_species(site)
+end
+
 return M

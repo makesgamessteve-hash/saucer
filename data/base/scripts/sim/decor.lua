@@ -15,7 +15,6 @@
 local avatar = require("sim.avatar")
 local data = require("lib.data")
 local items = require("sim.items")
-local clock = require("sim.clock")
 local panel = require("sim.panel")
 local vec = require("lib.vec")
 local M = {}
@@ -32,8 +31,24 @@ local function find(list, id)
   end
   return nil
 end
-function M.furniture(id) return find(M.defs().furniture, id) end
-function M.seed(id) return find(M.defs().seeds, id) end
+function M.furniture(id)
+  local d = find(M.defs().furniture, id)
+  if d then return d end
+  return require("sim.garden").piece(id)
+end
+function M.seed(id)
+  local s = find(M.defs().seeds, id)
+  if s then return s end
+  return require("sim.garden").species(id)
+end
+-- bought kinds plus grow-slot furniture (pots, racks, the grow lamp, bouquets)
+function M.catalog()
+  local list = {}
+  for _, d in ipairs(M.defs().furniture) do list[#list + 1] = d end
+  local extra = require("sim.garden").piece_defs()
+  for i = 1, #extra do list[#list + 1] = extra[i] end
+  return list
+end
 
 function M.ensure(p)
   if not p.decor then
@@ -202,7 +217,12 @@ function M.pick_up(state, p, ctx)
   local D = M.ensure(p)
   local i = M.nearest(p)
   if not i then return false end
-  local o = table.remove(D.placed, i)
+  local o = D.placed[i]
+  if require("sim.garden").living(p, o.id) then
+    if ctx then ctx.msg(state, p, "Empty it first: it still has plants.") end
+    return false
+  end
+  table.remove(D.placed, i)
   D.store[o.kind] = (D.store[o.kind] or 0) + 1
   if ctx then ctx.msg(state, p, "Packed away the " .. M.furniture(o.kind).name:lower()) end
   return true
@@ -273,74 +293,14 @@ function M.display_count(p)
 end
 
 -- ---------- garden ----------
--- growth so far, counting the watered time since the bed was last updated
-function M.growth(state, bed)
-  local def = M.seed(bed.seed)
-  local now = clock.minutes(state)
-  local to = math.min(now, (bed.watered or -1e9) + M.defs().water_minutes)
-  local g = (bed.growth or 0) + math.max(0, to - (bed.last or now))
-  return math.min(def and def.minutes or 30, g)
-end
-
-function M.stage(state, bed)
-  if not bed or not bed.seed then return 0 end
-  local def = M.seed(bed.seed)
-  local n = #M.defs().stages
-  local f = M.growth(state, bed) / (def and def.minutes or 30)
-  return math.min(n, 1 + math.floor(f * (n - 1) + 1e-9))
-end
-
-function M.plant(state, p, bed_i, seed, ctx)
-  local host = require("sim.layout").house(state, p)
-  local D = M.ensure(host)
-  local L = require("sim.layout").of(host)
-  if not L.garden[bed_i] or D.garden[bed_i] then return false end
-  if (D.seeds[seed] or 0) < 1 then return false end
-  D.seeds[seed] = D.seeds[seed] - 1
-  if D.seeds[seed] <= 0 then D.seeds[seed] = nil end
-  D.garden[bed_i] = { seed = seed, growth = 0, watered = clock.minutes(state), last = clock.minutes(state) }
-  if ctx then ctx.msg(state, p, "Planted " .. M.seed(seed).name .. ". Water it now and then.") end
-  return true
-end
-
-function M.water(state, p, bed_i, ctx)
-  local host = require("sim.layout").house(state, p)
-  local bed = M.ensure(host).garden[bed_i]
-  if not bed then return false end
-  M.grow(state, host)
-  bed.watered = clock.minutes(state)
-  if ctx then ctx.msg(state, p, "You water the " .. M.seed(bed.seed).name:lower() .. ".") end
-  return true
-end
-
-function M.harvest(state, p, bed_i, ctx)
-  local host = require("sim.layout").house(state, p)
-  local bed = M.ensure(host).garden[bed_i]
-  M.grow(state, host)
-  if not bed or M.stage(state, bed) < #M.defs().stages then return false end
-  local def = M.seed(bed.seed)
-  require("sim.kitchen").stock(host, def.harvest, 1)
-  bed.growth = 0
-  bed.harvests = (bed.harvests or 0) + 1
-  if ctx then
-    ctx.msg(state, p, string.format("Harvested %s: 1 %s for the kitchen", def.name, require("sim.kitchen").name(def.harvest)))
-    ctx.fx(state, p, "bank")
-  end
-  return true
-end
-
--- plants grow while watered (watering lasts water_minutes); brought up to
--- date whenever the garden is used (growth is a pure function of the clock)
-function M.grow(state, p)
-  if not p.decor then return end
-  local now = clock.minutes(state)
-  for _, bed in pairs(p.decor.garden) do
-    if bed then
-      bed.growth = M.growth(state, bed)
-      bed.last = now
-    end
-  end
-end
+-- The bed rules live in sim/garden.lua. These names stay so older callers,
+-- and saved beds, behave exactly as before.
+function M.growth(state, bed) return require("sim.garden").bed_growth(state, bed) end
+function M.stage(state, bed) return require("sim.garden").bed_stage(state, bed) end
+function M.plant(state, p, bed_i, seed, ctx) return require("sim.garden").bed_plant(state, p, bed_i, seed, ctx) end
+function M.water(state, p, bed_i, ctx) return require("sim.garden").bed_water(state, p, bed_i, ctx) end
+function M.harvest(state, p, bed_i, ctx) return require("sim.garden").bed_harvest(state, p, bed_i, ctx) end
+function M.grow(state, p) return require("sim.garden").bed_grow(state, p) end
 
 -- ---------- Comfort ----------
 function M.comfort(state, p)
@@ -370,6 +330,7 @@ function M.comfort(state, p)
       add("g:" .. bed.seed, (def and def.comfort or 1) * (st >= 3 and 1 or 0.5))
     end
   end
+  if p.home and p.home.pots then require("sim.garden").add_comfort(state, p, add) end
   return math.floor(total + 1e-6)
 end
 
@@ -424,7 +385,7 @@ function M.planner_rows(state, p, ctx)
   rows[#rows + 1] = { text = "Undo last change", act = function(st, pl) homeedit.undo(st, pl, ctx) end }
   local plan_rows = require("sim.plans").planner_rows(state, p, ctx)
   for i = 1, #plan_rows do rows[#rows + 1] = plan_rows[i] end
-  for _, def in ipairs(M.defs().furniture) do
+  for _, def in ipairs(M.catalog()) do
     local n = D.store[def.id] or 0
     if n > 0 then
       local kind = def.id
@@ -476,38 +437,10 @@ function M.display_rows(state, p, ctx)
 end
 
 function M.garden_rows(state, p, ctx)
-  local host = require("sim.layout").house(state, p)
-  local D = M.view(host)
-  local L = require("sim.layout").of(host)
-  local stages = M.defs().stages
-  local rows = {}
-  for i = 1, #L.garden do
-    local bed = D.garden[i]
-    local bi = i
-    if bed then
-      local def = M.seed(bed.seed)
-      local st = M.stage(state, bed)
-      local dry = clock.minutes(state) > (bed.watered or -1e9) + M.defs().water_minutes
-      rows[#rows + 1] = { text = string.format("Bed %d: %s, %s%s", i, def.name, stages[st], dry and " (dry)" or ""),
-        enabled = false }
-      if st >= #stages then
-        rows[#rows + 1] = { text = string.format("Harvest bed %d", i), act = function(s2, pl) M.harvest(s2, pl, bi, ctx) end }
-      else
-        rows[#rows + 1] = { text = string.format("Water bed %d", i), act = function(s2, pl) M.water(s2, pl, bi, ctx) end }
-      end
-    else
-      local any = false
-      for _, sd in ipairs(M.defs().seeds) do
-        if (D.seeds[sd.id] or 0) > 0 then
-          any = true
-          local sid = sd.id
-          rows[#rows + 1] = { text = string.format("Plant %s in bed %d (%d)", sd.name, i, D.seeds[sd.id]),
-            act = function(s2, pl) M.plant(s2, pl, bi, sid, ctx) end }
-        end
-      end
-      if not any then rows[#rows + 1] = { text = string.format("Bed %d: empty (buy seeds at a trader)", i), enabled = false } end
-    end
-  end
+  local g = require("sim.garden")
+  local rows = g.bed_rows(state, p, ctx)
+  local extra = g.more_rows(state, p, ctx)
+  for i = 1, #extra do rows[#rows + 1] = extra[i] end
   rows[#rows + 1] = close_row()
   return rows
 end

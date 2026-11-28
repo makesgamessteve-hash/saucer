@@ -317,6 +317,7 @@ function M.pick_now(state, p, ctx, target)
   local idx
   for i, o in ipairs(D.placed) do if o.id == target.id then idx = i end end
   if not idx then return false, "gone" end
+  require("sim.garden").note_pick(state, host)
   local o = table.remove(D.placed, idx)
   p.edit = p.edit or { on = true }
   p.edit.hold = { typ = "placed", id = o.id, kind = o.kind, from = { deck = o.deck, x = o.x, z = o.z, turn = o.turn or layout.quarter_to_turn(o.q or 0) },
@@ -370,6 +371,8 @@ function M.place_now(state, p, ctx, d, x, z, turn)
     if ctx then ctx.msg(state, p, "Can't place it here: " .. why); ctx.fx(state, p, "denied") end
     return false, why
   end
+  -- snapshot plant growth at the old light before a lamp or a pot moves
+  require("sim.garden").note_place(state, host)
   if hold.typ == "builtin" then
     local from = hold.from
     layout.set_move(host, hold.id, { deck = d, x = x, z = z, turn = turn, w = def.size[1], d = def.size[2] })
@@ -404,6 +407,10 @@ function M.pack(state, p, ctx)
     return false, "builtin"
   end
   local host = layout.house(state, p)
+  if hold.id and require("sim.garden").living(host, hold.id) then
+    if ctx then ctx.msg(state, p, "Empty it first: it still has plants."); ctx.fx(state, p, "denied") end
+    return false, "planted"
+  end
   local D = decor().ensure(host)
   D.store[hold.kind] = (D.store[hold.kind] or 0) + 1
   layout.push_undo(host, { typ = "pack", kind = hold.kind, from = hold.from, id = hold.id })
