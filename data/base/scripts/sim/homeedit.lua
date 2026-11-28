@@ -455,6 +455,9 @@ function M.undo(state, p, ctx)
       D.store[ev.kind] = (D.store[ev.kind] or 0) + 1
     end
     if ctx then ctx.msg(state, p, "Undid the packing.") end
+  elseif ev.typ == "plan" then
+    require("sim.plans").restore(host, ev.from)
+    if ctx then ctx.msg(state, p, "Undid the room plan.") end
   end
   return true
 end

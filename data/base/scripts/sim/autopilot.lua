@@ -204,7 +204,7 @@ function M.walk_to(t, pl, get, node, tol, max_ticks)
   local layout = require("sim.layout")
   local p = get()
   local L = layout.of(p)
-  if layout.has_moves(p) then
+  if layout.has_moves(p) or layout.plan_rev(p) > 0 then
     local dest = L.nav and L.nav.nodes and L.nav.nodes[node]
     if not dest then return false end
     local d0 = avatar.deck_of(L, p.body)

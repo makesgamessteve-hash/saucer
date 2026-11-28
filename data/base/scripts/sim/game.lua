@@ -1567,6 +1567,7 @@ function M.step(state, cmds, dt)
     if p and cmds[i] then M.step_player(state, p, cmds[i], dt) end
   end
   homeedit.resolve(state, ctx_fns)
+  require("sim.plans").resolve(state, ctx_fns)
   -- sentries act once per tick for everyone, then their stun bolts fly
   for i = 1, #state.sector.sites do sentry.step(state, i, rt.sentries[i], dt, ctx_fns) end
   sentry.step_bolts(state, dt)

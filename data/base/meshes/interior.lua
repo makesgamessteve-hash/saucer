@@ -643,20 +643,37 @@ local function stairs(out, L)
   end
 end
 
+-- a cabin-light tint for a finished room, or the original colour when none applies
+local function tint_at(L, deck, x, z, col)
+  local fins = L.finishes
+  if not fins then return col end
+  for i = 1, #fins do
+    local f = fins[i]
+    if f.tint and f.deck == deck and f.box then
+      local b = f.box
+      if x >= b[1] and x <= b[3] and z >= b[2] and z <= b[4] then
+        local t = f.tint
+        return { col[1] * t[1], col[2] * t[2], col[3] * t[3] }
+      end
+    end
+  end
+  return col
+end
+
 local function lights(out, L, only)
   local d1, d2 = L.decks[1], L.decks[2]
   -- lower deck ceiling panels
   for _, p in ipairs(only == 1 and {} or { { 4, 4 }, { -4, 4 }, { 0, -1.8 }, { 2.3, -3.6 }, { -5, -3 } }) do
     out[#out + 1] = box(p[1] - 0.6, d2.ceiling - 0.04, p[2] - 0.6, p[1] + 0.6, d2.ceiling, p[2] + 0.6,
-                        { 1.0, 0.9, 0.7 }, { emissive = 1 })
+                        tint_at(L, 2, p[1], p[2], { 1.0, 0.9, 0.7 }), { emissive = 1 })
   end
   -- floor lights around the dome rim
   for i = 0, (only == 2 and -1 or 15) do
     local a = sm.tau * i / 16
     local r = L.dome.radius - 0.9
     local x, z = sm.sin(a) * r, sm.cos(a) * r
-    out[#out + 1] = box(x - 0.12, d1.floor, z - 0.12, x + 0.12, d1.floor + 0.05, z + 0.12, { 1.0, 0.8, 0.4 },
-                        { emissive = 1 })
+    out[#out + 1] = box(x - 0.12, d1.floor, z - 0.12, x + 0.12, d1.floor + 0.05, z + 0.12,
+                        tint_at(L, 1, x, z, { 1.0, 0.8, 0.4 }), { emissive = 1 })
   end
 end
 
@@ -859,6 +876,25 @@ local function group(L, gid)
     holo_room(out, L)
   end
   decor(out, L, gid)
+  if L.finishes then
+    for i = 1, #L.finishes do
+      local fin = L.finishes[i]
+      if fin.floor and fin.box and gid == (fin.deck .. ":" .. fin.room) then
+        local b = fin.box
+        local deck = L.decks[fin.deck]
+        local R = deck.radius - 0.35
+        local x0, z0 = math.max(b[1] + 0.06, -R), math.max(b[2] + 0.06, -R)
+        local x1, z1 = math.min(b[3] - 0.06, R), math.min(b[4] - 0.06, R)
+        if x1 > x0 and z1 > z0 then
+          local y = deck.floor
+          local p = box(x0, y + 0.004, z0, x1, y + 0.018, z1, fin.floor_color or { 0.8, 0.8, 0.8 })
+          p.mat = fin.floor_mat or "floor"
+          p.uv = 0.35
+          out[#out + 1] = p
+        end
+      end
+    end
+  end
   for _, f in ipairs(L.furniture) do
     local cx, cz
     if f.circle then cx, cz = f.circle[1], f.circle[2] else cx, cz = (f.box[1] + f.box[3]) / 2, (f.box[2] + f.box[4]) / 2 end

@@ -56,9 +56,10 @@ start specs --test-lua tests/lua
 # longest first so the slow ones overlap the rest. tests/game/widerdark.lua
 # (four views, ~47k ticks) runs in ctest only: under luacov it takes over
 # half an hour; tests/lua/widerdark_spec.lua and coop_replay cover its code.
-for s in sentries strategic mystery station excursion alien hatch dock land_anywhere eva holodeck story slice derelict3d home trade vertical coop interior fold tractor city lighting relic relic_play relic_locks megacity xr xr_hands boot coop_replay; do
+for s in sentries strategic mystery station excursion alien hatch dock land_anywhere eva holodeck story slice derelict3d home homeedit plans plans_guest trade vertical coop interior fold tractor city lighting relic relic_play relic_locks megacity xr xr_hands boot coop_replay; do
   extra=""
   [ "$s" = coop ] && extra="--local-players 2 --viewports 2"
+  [ "$s" = plans_guest ] && extra="--local-players 2 --viewports 2"
   [ "$s" = coop_replay ] && extra="--coop --viewports 4"
   [ "$s" = mystery ] && extra="--ticks 60000"
   [ "$s" = sentries ] && extra="--ticks 72000"

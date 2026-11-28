@@ -154,6 +154,15 @@ if(SAUCER_BUILD_TESTS)
   add_test(NAME game_homeedit_restore_every_tick COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR}
            --user-dir ${USERDIR}-homeedit-ret --quiet --seed 42 --script tests/game/homeedit.lua --restore-every-tick
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  # add-room-plans: presets, cabin swap, finishes, guest apply (VERSION stays 25)
+  add_test(NAME game_plans COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-plans --quiet
+           --seed 42 --script tests/game/plans.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_plans_restore_every_tick COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR}
+           --user-dir ${USERDIR}-plans-ret --quiet --seed 42 --script tests/game/plans.lua --restore-every-tick
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_plans_guest COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-plans-guest --quiet
+           --seed 42 --local-players 2 --viewports 2 --script tests/game/plans_guest.lua
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # saves: write a seed-plus-diff save with one player, then load it into a two-player game (own user dir, ordered)
   add_test(NAME game_saves_write COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-saves --quiet
            --seed 42 --script tests/game/saves_write.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

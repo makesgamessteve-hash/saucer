@@ -42,7 +42,7 @@ Each saucer SHALL keep an undo stack of house edits. The Undo action, or Undo on
 ## MODIFIED Requirements
 
 ### Requirement: Guests in a decorated dome
-A guest visiting a docked dome SHALL see its furniture, displays and garden, be blocked by its furniture, and SHALL be able to do the same home-life acts as the host: edit furniture, use the planner, garden, kitchen, bookshelf, TV, shower, holodeck, holotable and display slots. Picked-up furniture SHALL go to the host's store, harvests to the host's pantry, and displayed finds SHALL stay in the house unless gifted. Helm, fold, tractor, lab, trade, hatch and sleep-and-save SHALL stay host-only. Two people grabbing the same piece or the same spot on one tick SHALL use the shared-loot tie-break (lowest `(record_index + tick) mod n`).
+A guest in a docked dome SHALL see and be blocked by its furniture, displays and garden, and SHALL do the host's home-life acts (edit, planner, garden, kitchen, bookshelf, TV, shower, holodeck, holotable, displays). Picked-up furniture SHALL go to the host's store, harvests to the pantry, and finds SHALL stay unless gifted. Helm, fold, tractor, lab, trade, hatch and sleep-and-save SHALL stay host-only. Same-tick grabs SHALL use the shared-loot tie-break.
 
 #### Scenario: Admire
 - **WHEN** a visiting guest uses the host's display slot 1 with a find on it

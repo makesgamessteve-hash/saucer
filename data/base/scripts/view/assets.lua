@@ -958,9 +958,10 @@ end
 -- is unchanged. One rebuild per revision is enough (the recipe itself is not cached).
 function M.groups_for(p)
   local layout = require("sim.layout")
-  if not p or not layout.has_moves(p) then return cache.groups, cache.group_mats end
+  local vkey = p and layout.view_key(p)
+  if not vkey then return cache.groups, cache.group_mats end
   cache.layout_groups = cache.layout_groups or {}
-  local key = tostring(p.index or 1) .. ":" .. tostring(layout.rev(p))
+  local key = tostring(p.index or 1) .. ":" .. vkey
   local hit = cache.layout_groups[key]
   if hit then return hit.groups, hit.mats end
   local L = layout.of(p)
@@ -969,7 +970,7 @@ function M.groups_for(p)
   local groups, mats = {}, {}
   for _, g in ipairs(fold.groups(L)) do
     groups[g.id], mats[g.id] = M.split_mats(kit.recipe("interior", {
-      part = "group", group = g.id, layout = L, rev = layout.rev(p), owner = p.index }, 1))
+      part = "group", group = g.id, layout = L, rev = vkey, owner = p.index }, 1))
   end
   -- drop stale revisions for this player
   for k in pairs(cache.layout_groups) do
@@ -979,6 +980,25 @@ function M.groups_for(p)
   end
   cache.layout_groups[key] = { groups = groups, mats = mats }
   return groups, mats
+end
+
+-- door leaves follow a swapped cabin. The default cache is the base layout.
+function M.doors_for(p)
+  local layout = require("sim.layout")
+  local vkey = p and layout.view_key(p)
+  if not vkey then return cache.doors end
+  cache.layout_doors = cache.layout_doors or {}
+  local key = tostring(p.index or 1) .. ":" .. vkey
+  local hit = cache.layout_doors[key]
+  if hit then return hit end
+  local L = layout.of(p)
+  local kit = require("lib.meshkit")
+  local doors = {}
+  for i, d in ipairs(L.doors or {}) do
+    doors[i] = kit.build("interior", { part = "door", door = d.id, layout = L, rev = vkey }, 1)
+  end
+  cache.layout_doors[key] = doors
+  return doors
 end
 
 return M
