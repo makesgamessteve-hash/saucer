@@ -422,6 +422,8 @@ function M.planner_rows(state, p, ctx)
     end }
   end
   rows[#rows + 1] = { text = "Undo last change", act = function(st, pl) homeedit.undo(st, pl, ctx) end }
+  local plan_rows = require("sim.plans").planner_rows(state, p, ctx)
+  for i = 1, #plan_rows do rows[#rows + 1] = plan_rows[i] end
   for _, def in ipairs(M.defs().furniture) do
     local n = D.store[def.id] or 0
     if n > 0 then

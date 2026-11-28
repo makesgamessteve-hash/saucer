@@ -772,7 +772,9 @@ M.last_scan = {}
 function M.rooms(v, A, o, d, state)
   local layout = require("sim.layout")
   local L = layout.of(o)
-  local groups, group_mats = require("view.assets").groups_for(o)
+  local assets = require("view.assets")
+  local groups, group_mats = assets.groups_for(o)
+  local door_meshes = assets.doors_for(o)
   local ship = o.ship
   local amounts = fold.amounts(ship, L)
   local eye = ship.morph and fold.eye_local(ship) or { 0, 0, 0 }
@@ -802,7 +804,8 @@ function M.rooms(v, A, o, d, state)
       local b = door.box
       local w = b[3] - b[1]
       local side = (b[1] + b[3]) > 0 and 1 or -1
-      if A.doors[i] then v:mesh(A.doors[i], { pos = at(d, { open * w * side * 0.95, 0, 0 }), yaw = d.yaw, roll = d.roll,
+      local leaf = door_meshes and door_meshes[i]
+      if leaf then v:mesh(leaf, { pos = at(d, { open * w * side * 0.95, 0, 0 }), yaw = d.yaw, roll = d.roll,
                                      scale = d.scale }) end
     end
     if state then M.console(v, A, state, o, d) end

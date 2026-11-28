@@ -1,9 +1,9 @@
 -- SPDX-License-Identifier: MIT
--- Per-saucer interior layout (OpenSpec add-home-layout). The base table in
--- saucer/interior.lua is shared. When a player has moved a built-in, of(p)
--- returns a shallow copy with a new furniture (and maybe stations) array.
--- p.home is created on first use so a game that never edits keeps its hashes
--- (apart from the VERSION 25 field itself).
+-- Per-saucer interior layout (OpenSpec add-home-layout, add-room-plans). The
+-- base table in saucer/interior.lua is shared. When a player has moved a
+-- built-in, or applied a room plan, of(p) returns a copy. p.home is created
+-- on first use so a game that never edits and never applies a plan keeps its
+-- hashes (VERSION stays 25; p.home.plan is absent until a plan is accepted).
 local data = require("lib.data")
 local M = {}
 
@@ -61,6 +61,35 @@ end
 function M.rev(p)
   if not M.has_moves(p) then return 0 end
   return p.home.layout.rev or 1
+end
+
+function M.plan_rev(p)
+  local plan = p and p.home and p.home.plan
+  if not plan then return 0 end
+  return plan.rev or 0
+end
+
+-- nil when this saucer still uses the base table (no moves, no plan)
+function M.view_key(p)
+  local h = p and p.home
+  if not h then return nil end
+  local a = (h.layout and h.layout.rev) or 0
+  local b = (h.plan and h.plan.rev) or 0
+  if a == 0 and b == 0 then return nil end
+  return tostring(a) .. ":" .. tostring(b)
+end
+
+function M.drop_cache(p) cache[p] = nil end
+
+-- drop an empty home table so a reverted plan leaves no state behind
+function M.tidy(p)
+  local h = p.home
+  if not h then return end
+  if h.layout or h.plan then return end
+  if h.undo and #h.undo > 0 then return end
+  if h.pots or h.pantry2 or h.annex or h.pets then return end
+  p.home = nil
+  cache[p] = nil
 end
 
 function M.movable(f)
@@ -154,6 +183,66 @@ local function follow_stations(L)
   end
 end
 
+local function copy_stations(B)
+  local stations = {}
+  for i, st in ipairs(B.stations) do
+    local s = {}
+    for k, v in pairs(st) do s[k] = v end
+    if st.pos then s.pos = copy_vec(st.pos) end
+    stations[i] = s
+  end
+  return stations
+end
+
+local function copy_nav(B)
+  local nav = { links = B.nav.links, nodes = {} }
+  for name, n in saucer.util.sorted_pairs(B.nav.nodes) do
+    nav.nodes[name] = copy_vec(n)
+  end
+  return nav
+end
+
+-- a private layout: rooms and doors are copied too, so a plan can move them
+function M.copy_layout(B)
+  B = B or M.base()
+  local L = {}
+  for k, v in pairs(B) do L[k] = v end
+  L.furniture = {}
+  for i, f in ipairs(B.furniture) do L.furniture[i] = copy_piece(f) end
+  if B.stations then L.stations = copy_stations(B) end
+  if B.nav then L.nav = copy_nav(B) end
+  if B.rooms then
+    L.rooms = {}
+    for i, r in ipairs(B.rooms) do
+      local n = {}
+      for k, v in pairs(r) do n[k] = (k == "box") and copy_vec(v) or v end
+      L.rooms[i] = n
+    end
+  end
+  if B.doors then
+    L.doors = {}
+    for i, d in ipairs(B.doors) do
+      local n = {}
+      for k, v in pairs(d) do n[k] = (k == "box") and copy_vec(v) or v end
+      L.doors[i] = n
+    end
+  end
+  return L
+end
+
+function M.apply_moves_onto(L, moved)
+  local B = M.base()
+  for id, mv in M.each_moved(moved) do
+    local f = M.piece(L, id)
+    if f then
+      local bf = M.piece(B, id)
+      local w, d = M.size_of(bf)
+      apply_one(f, { deck = mv.deck, x = mv.x, z = mv.z, turn = mv.turn, w = mv.w or w, d = mv.d or d })
+    end
+  end
+  follow_stations(L)
+end
+
 function M.resolve_moved(moved)
   -- do not use next(moved): it is raw and misses read-only render proxies
   if not moved then return M.base() end
@@ -162,43 +251,31 @@ function M.resolve_moved(moved)
   for k, v in pairs(B) do L[k] = v end
   L.furniture = {}
   for i, f in ipairs(B.furniture) do L.furniture[i] = copy_piece(f) end
-  if B.stations then
-    L.stations = {}
-    for i, st in ipairs(B.stations) do
-      local s = {}
-      for k, v in pairs(st) do s[k] = v end
-      if st.pos then s.pos = copy_vec(st.pos) end
-      L.stations[i] = s
-    end
-  end
-  if B.nav then
-    L.nav = { links = B.nav.links, nodes = {} }
-    for name, n in saucer.util.sorted_pairs(B.nav.nodes) do
-      L.nav.nodes[name] = copy_vec(n)
-    end
-  end
-  for id, mv in M.each_moved(moved) do
-    local f = M.piece(L, id)
-    if f then
-      local bf = M.piece(B, id)
-      local w, d = M.size_of(bf)
-      local rec = { deck = mv.deck, x = mv.x, z = mv.z, turn = mv.turn, w = mv.w or w, d = mv.d or d }
-      apply_one(f, rec)
-    end
-  end
-  follow_stations(L)
+  if B.stations then L.stations = copy_stations(B) end
+  if B.nav then L.nav = copy_nav(B) end
+  M.apply_moves_onto(L, moved)
+  return L
+end
+
+-- plan geometry first, then absolute furniture moves (a move wins)
+function M.compose(moved, plan)
+  if not plan or (plan.rev or 0) == 0 then return M.resolve_moved(moved) end
+  local L = M.copy_layout(M.base())
+  require("sim.plans").apply_to(L, plan)
+  if moved then M.apply_moves_onto(L, moved) end
   return L
 end
 
 function M.of(p)
-  if not M.has_moves(p) then return M.base() end
-  local rec = p.home.layout
-  local key = p
-  local hit = cache[key]
-  if hit and hit.rev == rec.rev and hit.moved == rec.moved then return hit.L end
-  local L = M.resolve_moved(rec.moved)
-  L.rev = rec.rev or 1
-  cache[key] = { rev = rec.rev, moved = rec.moved, L = L }
+  local key = M.view_key(p)
+  if not key then return M.base() end
+  local hit = cache[p]
+  if hit and hit.key == key then return hit.L end
+  local moved = M.has_moves(p) and p.home.layout.moved or nil
+  local plan = (M.plan_rev(p) > 0) and p.home.plan or nil
+  local L = M.compose(moved, plan)
+  L.rev = key
+  cache[p] = { key = key, L = L }
   return L
 end
 
@@ -211,6 +288,7 @@ function M.preview(p, id, rec)
     end
   end
   if rec then moved[id] = rec else moved[id] = nil end
+  if M.plan_rev(p) > 0 then return M.compose(moved, p.home.plan) end
   return M.resolve_moved(moved)
 end
 

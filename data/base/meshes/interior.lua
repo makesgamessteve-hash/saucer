@@ -502,6 +502,32 @@ end
 -- add-dock-land-eva: the lower deck's wall is 24 panels round the deck, with the
 -- aft panel left out for the hull door: a frame (posts, lintel, sill) and a lit
 -- strip round the opening. The door's sliding leaves are drawn by view/gear.lua.
+-- a finish whose box contains (x, z) on this deck, or nil. No finishes: callers keep the stock colour.
+local function finish_at(L, deck, x, z)
+  local fins = L.finishes
+  if not fins then return nil end
+  for i = 1, #fins do
+    local f = fins[i]
+    if f.deck == deck and f.box then
+      local b = f.box
+      if x >= b[1] and x <= b[3] and z >= b[2] and z <= b[4] then return f end
+    end
+  end
+  return nil
+end
+
+local function tint_at(L, deck, x, z, col)
+  local f = finish_at(L, deck, x, z)
+  if f and f.tint then return { f.tint[1], f.tint[2], f.tint[3] } end
+  return col
+end
+
+local function wall_col(L, deck, x, z, col)
+  local f = finish_at(L, deck, x, z)
+  if f and f.wall_color then return f.wall_color end
+  return col
+end
+
 local function lower_wall(out, L)
   local d2 = L.decks[2]
   local R = d2.radius + 0.2
@@ -511,7 +537,9 @@ local function lower_wall(out, L)
   for k = 0, 23 do
     local a = sm.tau * k / 24
     if not (T and k == 12) then
-      out[#out + 1] = P("box", { min = { -w / 2, 0, -0.1 }, max = { w / 2, h, 0.1 }, color = { 0.78, 0.76, 0.70 },
+      local px, pz = sm.sin(a) * (R - 0.8), sm.cos(a) * (R - 0.8)
+      out[#out + 1] = P("box", { min = { -w / 2, 0, -0.1 }, max = { w / 2, h, 0.1 },
+                                 color = wall_col(L, 2, px, pz, { 0.78, 0.76, 0.70 }),
                                  pos = { sm.sin(a) * R, d2.floor, sm.cos(a) * R }, yaw = a })
     end
   end
@@ -648,15 +676,15 @@ local function lights(out, L, only)
   -- lower deck ceiling panels
   for _, p in ipairs(only == 1 and {} or { { 4, 4 }, { -4, 4 }, { 0, -1.8 }, { 2.3, -3.6 }, { -5, -3 } }) do
     out[#out + 1] = box(p[1] - 0.6, d2.ceiling - 0.04, p[2] - 0.6, p[1] + 0.6, d2.ceiling, p[2] + 0.6,
-                        { 1.0, 0.9, 0.7 }, { emissive = 1 })
+                        tint_at(L, 2, p[1], p[2], { 1.0, 0.9, 0.7 }), { emissive = 1 })
   end
   -- floor lights around the dome rim
   for i = 0, (only == 2 and -1 or 15) do
     local a = sm.tau * i / 16
     local r = L.dome.radius - 0.9
     local x, z = sm.sin(a) * r, sm.cos(a) * r
-    out[#out + 1] = box(x - 0.12, d1.floor, z - 0.12, x + 0.12, d1.floor + 0.05, z + 0.12, { 1.0, 0.8, 0.4 },
-                        { emissive = 1 })
+    out[#out + 1] = box(x - 0.12, d1.floor, z - 0.12, x + 0.12, d1.floor + 0.05, z + 0.12,
+                        tint_at(L, 1, x, z, { 1.0, 0.8, 0.4 }), { emissive = 1 })
   end
 end
 
@@ -859,6 +887,25 @@ local function group(L, gid)
     holo_room(out, L)
   end
   decor(out, L, gid)
+  if L.finishes then
+    for i = 1, #L.finishes do
+      local fin = L.finishes[i]
+      if fin.floor and fin.box and gid == (fin.deck .. ":" .. fin.room) then
+        local b = fin.box
+        local deck = L.decks[fin.deck]
+        local R = deck.radius - 0.35
+        local x0, z0 = math.max(b[1] + 0.06, -R), math.max(b[2] + 0.06, -R)
+        local x1, z1 = math.min(b[3] - 0.06, R), math.min(b[4] - 0.06, R)
+        if x1 > x0 and z1 > z0 then
+          local y = deck.floor
+          local p = box(x0, y + 0.02, z0, x1, y + 0.045, z1, fin.floor_color or { 0.8, 0.8, 0.8 })
+          p.mat = fin.floor_mat or "floor"
+          p.uv = 0.35
+          out[#out + 1] = p
+        end
+      end
+    end
+  end
   for _, f in ipairs(L.furniture) do
     local cx, cz
     if f.circle then cx, cz = f.circle[1], f.circle[2] else cx, cz = (f.box[1] + f.box[3]) / 2, (f.box[2] + f.box[4]) / 2 end
