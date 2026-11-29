@@ -1574,6 +1574,7 @@ function M.step(state, cmds, dt)
   require("sim.plans").resolve(state, ctx_fns)
   require("sim.garden").resolve(state, ctx_fns)
   require("sim.cooking").resolve(state, ctx_fns)
+  require("sim.decorgen").resolve(state, ctx_fns)
   -- sentries act once per tick for everyone, then their stun bolts fly
   for i = 1, #state.sector.sites do sentry.step(state, i, rt.sentries[i], dt, ctx_fns) end
   sentry.step_bolts(state, dt)

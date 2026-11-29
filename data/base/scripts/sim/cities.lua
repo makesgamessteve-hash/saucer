@@ -364,4 +364,11 @@ function M.market_seed(site)
   return require("sim.garden").city_species(site)
 end
 
+-- the souvenir stall's piece, in this city's design language. Its own child
+-- seed, so district loot rolls and the market's seed offer stay as they were.
+function M.souvenir(site)
+  if not site or not site.city or not site.seed then return nil end
+  return require("sim.decorgen").stall_piece(site)
+end
+
 return M

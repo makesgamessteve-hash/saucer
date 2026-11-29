@@ -4,7 +4,8 @@
 -- built-in, or applied a room plan, of(p) returns a copy. p.home is created
 -- on first use so a game that never edits and never applies a plan keeps its
 -- hashes (VERSION stays 25; p.home.plan is absent until a plan is accepted,
--- and p.home.pots until someone plants, composts or pockets a seed).
+-- p.home.pots until someone plants, composts or pockets a seed, and
+-- p.home.curios until someone pockets a relic piece or a souvenir).
 local data = require("lib.data")
 local M = {}
 
@@ -26,14 +27,14 @@ function M.body(p) return p.vbody or p.body end
 
 function M.ensure(p)
   if not p.home then
-    p.home = { layout = nil, plan = nil, pots = nil, pantry2 = nil, annex = nil, pets = nil, undo = nil }
+    p.home = { layout = nil, plan = nil, pots = nil, pantry2 = nil, annex = nil, pets = nil, curios = nil, undo = nil }
   end
   return p.home
 end
 
 function M.view(p)
   if p.home then return p.home end
-  return { layout = nil, plan = nil, pots = nil, pantry2 = nil, annex = nil, pets = nil, undo = nil }
+  return { layout = nil, plan = nil, pots = nil, pantry2 = nil, annex = nil, pets = nil, curios = nil, undo = nil }
 end
 
 function M.has_moves(p)

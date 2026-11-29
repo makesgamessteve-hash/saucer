@@ -139,4 +139,11 @@ function M.dormant(site)
   return require("sim.garden").relic_species(site)
 end
 
+-- a decor piece in the relic's design language. Its own child seed, so the
+-- hall and warren rolls (and the dormant seed) stay as they were.
+function M.decor(site)
+  if not site or not site.relic or not site.seed then return nil end
+  return require("sim.decorgen").relic_piece(site)
+end
+
 return M

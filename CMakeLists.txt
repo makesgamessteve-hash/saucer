@@ -181,6 +181,15 @@ if(SAUCER_BUILD_TESTS)
   add_test(NAME game_galley2_guest COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-galley2-guest --quiet
            --seed 42 --local-players 2 --viewports 2 --script tests/game/galley2_guest.lua
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  # add-decor-sources: relic decor, a planet souvenir, guest placement (VERSION stays 25)
+  add_test(NAME game_decorgen COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-decorgen --quiet
+           --seed 42 --script tests/game/decorgen.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_decorgen_restore_every_tick COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR}
+           --user-dir ${USERDIR}-decorgen-ret --quiet --seed 42 --script tests/game/decorgen.lua --restore-every-tick
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_decorgen_guest COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-decorgen-guest --quiet
+           --seed 42 --local-players 2 --viewports 2 --script tests/game/decorgen_guest.lua
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # saves: write a seed-plus-diff save with one player, then load it into a two-player game (own user dir, ordered)
   add_test(NAME game_saves_write COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-saves --quiet
            --seed 42 --script tests/game/saves_write.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

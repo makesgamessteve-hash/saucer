@@ -36,7 +36,12 @@ function M.furniture(id)
   if d then return d end
   local g = require("sim.garden").piece(id)
   if g then return g end
-  return require("sim.cooking").piece(id)
+  local c = require("sim.cooking").piece(id)
+  if c then return c end
+  if type(id) == "string" and id:sub(1, 3) == "dg:" then
+    return require("sim.decorgen").def(id)
+  end
+  return nil
 end
 function M.seed(id)
   local s = find(M.defs().seeds, id)
@@ -323,7 +328,7 @@ function M.comfort(state, p)
   end
   for _, o in ipairs(D.placed) do
     local def = M.furniture(o.kind)
-    if def then add("f:" .. o.kind, def.comfort) end
+    if def then add("f:" .. (def.form or o.kind), def.comfort) end
   end
   for _, it in pairs(D.display) do
     if it then
@@ -339,6 +344,7 @@ function M.comfort(state, p)
     end
   end
   if p.home and p.home.pots then require("sim.garden").add_comfort(state, p, add) end
+  require("sim.decorgen").add_sets(state, p, add)
   return math.floor(total + 1e-6)
 end
 
@@ -376,8 +382,10 @@ function M.planner_rows(state, p, ctx)
   local host = require("sim.layout").house(state, p)
   local homeedit = require("sim.homeedit")
   local D = M.view(host)
+  local bits = require("sim.decorgen").planner_bits(state, p, ctx)
   local rows = { { text = string.format("Comfort %d - %s (Charge x%.2f)", M.comfort(state, host), M.level(state, host),
     M.regen_factor(state, host)), enabled = false } }
+  for i = 1, #bits.sets do rows[#rows + 1] = bits.sets[i] end
   if homeedit.on(p) then
     rows[#rows + 1] = { text = "Leave edit mode", act = function(st, pl)
       homeedit.leave(st, pl, ctx); panel.close(pl)
@@ -402,6 +410,7 @@ function M.planner_rows(state, p, ctx)
       end }
     end
   end
+  for i = 1, #bits.rest do rows[#rows + 1] = bits.rest[i] end
   local i = M.nearest(host)
   if i then
     rows[#rows + 1] = { text = "Pack away the " .. M.furniture(D.placed[i].kind).name:lower(),
