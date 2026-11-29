@@ -422,6 +422,16 @@ function M.decor(v, A, o, d, state)
       v:mesh(m, { pos = at(d, { pc.x, y, pc.z }), yaw = d.yaw + yaw, roll = d.roll,
                   scale = d.scale })
       n = n + 1
+      local acc = require("sim.cooking").accent(state, o, pc)
+      if acc then
+        local am = decor_mesh("galley-accent", function()
+          local props = require("lib.data").load("meshes/props.lua")
+          return { parts = { props.box(-0.12, 0, -0.12, 0.12, 0.28, 0.12, { 1, 0.7, 0.35 }) } }
+        end)
+        v:mesh(am, { pos = at(d, { pc.x, y + (def.h or 0.6), pc.z }), yaw = d.yaw + yaw, roll = d.roll,
+                     scale = d.scale, tint = acc.tint })
+        n = n + 1
+      end
       local pots = o.home and o.home.pots
       local rec = pots and pots.pieces and pots.pieces[pc.id]
       local cdef = rec and require("sim.garden").container(pc.kind)

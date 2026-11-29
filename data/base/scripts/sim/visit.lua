@@ -40,6 +40,15 @@ function M.pocket_size()
   return nil
 end
 
+-- add-galley-2: a recipe the station bar can teach. Its own child seed, so
+-- the pickpocket roll and the stall stock stay as they were. Nothing is
+-- written until the player learns it.
+function M.cookbook(state, p)
+  local st = p and p.station
+  if not st or not st.seed then return nil end
+  return require("sim.cooking").offer_from(st.seed, "bar_cookbook")
+end
+
 function M.layout(state, p)
   local st = p.station
   return sg.get(st and st.seed or sg.seed_for(state, 1))

@@ -317,6 +317,10 @@ function M.pick_now(state, p, ctx, target)
   local idx
   for i, o in ipairs(D.placed) do if o.id == target.id then idx = i end end
   if not idx then return false, "gone" end
+  if require("sim.cooking").busy(host, target.id) then
+    if ctx then ctx.msg(state, p, "Empty it first: it is still fermenting."); ctx.fx(state, p, "denied") end
+    return false, "fermenting"
+  end
   require("sim.garden").note_pick(state, host)
   local o = table.remove(D.placed, idx)
   p.edit = p.edit or { on = true }
@@ -410,6 +414,10 @@ function M.pack(state, p, ctx)
   if hold.id and require("sim.garden").living(host, hold.id) then
     if ctx then ctx.msg(state, p, "Empty it first: it still has plants."); ctx.fx(state, p, "denied") end
     return false, "planted"
+  end
+  if hold.id and require("sim.cooking").busy(host, hold.id) then
+    if ctx then ctx.msg(state, p, "Empty it first: it is still fermenting."); ctx.fx(state, p, "denied") end
+    return false, "fermenting"
   end
   local D = decor().ensure(host)
   D.store[hold.kind] = (D.store[hold.kind] or 0) + 1

@@ -95,6 +95,41 @@ function M.party_deliver(state, p, ti, uid, ctx)
   return true, true
 end
 
+-- add-galley-2: a dish the trader would like. Its own child seed, so the
+-- three posted requests (and their rolls) stay exactly as they were.
+function M.dish(state, ti)
+  local list = require("sim.cooking").request_recipes()
+  if #list == 0 then return nil end
+  local rng = saucer.rng.new(saucer.seed_child(state.seed, "dish", (state.sector_id or 1) * 1000 + (ti or 1)))
+  return list[rng:int(1, #list)].id
+end
+
+function M.deliver_dish(state, p, ti, ctx)
+  local id = M.dish(state, ti)
+  local host = require("sim.layout").house(state, p)
+  local cooking = require("sim.cooking")
+  local g = cooking.view(host)
+  local r = id and cooking.recipe(id)
+  if not r or not g or not g.plates or (g.plates[id] or 0) < 1 then
+    if ctx then ctx.msg(state, p, "No plated dish for that request."); ctx.fx(state, p, "denied") end
+    return false
+  end
+  g.plates[id] = g.plates[id] - 1
+  if g.plates[id] <= 0 then g.plates[id] = nil end
+  if not next(g.plates) then g.plates = nil end
+  local pay = M.MIN_PAY
+  p.credits = (p.credits or 0) + pay
+  p.rep = p.rep or {}
+  local key = M.rep_key(state, ti)
+  p.rep[key] = (p.rep[key] or 0) + 1
+  if ctx then
+    ctx.msg(state, p, string.format("Dish delivered: %s, +%d c, reputation %s", r.name, pay, M.level(p.rep[key])))
+    ctx.fx(state, p, "bank")
+  end
+  cooking.drop_if_empty(host)
+  return true, pay
+end
+
 function M.label(state, r)
   local c = r.civ and civs.by_id(state.seed, r.civ)
   return string.format("any tier %d+ %s%s", r.tier, r.cat, c and (" of the " .. c.name) or "")
@@ -196,6 +231,8 @@ function M.rows(state, p, ti, ctx)
         require("sim.save").write(st)
       end }
   end
+  local dish = require("sim.cooking").dish_rows(state, p, ti, ctx)
+  for i = 1, #dish do rows[#rows + 1] = dish[i] end
   return rows
 end
 
