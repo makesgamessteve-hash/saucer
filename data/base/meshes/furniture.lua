@@ -145,6 +145,43 @@ function LOOK.growlamp(d)
     P("sphere", { c = { 0, d.h - 0.36, 0 }, r = 0.07, h = 0.07, seg = 8, rings = 3, color = d.color, emissive = 1 }),
   }
 end
+function LOOK.oven(d)
+  local w, dd = d.size[1] / 2, d.size[2] / 2
+  local body = d.color
+  return {
+    box(-w, 0, -dd, w, 0.12, dd, darker(body, 0.7)),
+    box(-w, 0.12, -dd, w, d.h, dd, body),
+    box(-w + 0.08, 0.28, dd - 0.06, w - 0.08, d.h - 0.1, dd + 0.02, { 0.2, 0.18, 0.16 }),
+    box(-w + 0.16, 0.4, dd - 0.04, w - 0.16, d.h - 0.22, dd + 0.04, { 1.0, 0.55, 0.2 }, 0.9),
+    box(-0.04, 0.32, dd - 0.02, 0.04, d.h - 0.28, dd + 0.06, STEEL),
+  }
+end
+function LOOK.grill(d)
+  local w, dd = d.size[1] / 2, d.size[2] / 2
+  local out = {
+    box(-w, 0, -dd, -w + 0.06, 0.45, -dd + 0.06, DARK),
+    box(w - 0.06, 0, -dd, w, 0.45, -dd + 0.06, DARK),
+    box(-w, 0, dd - 0.06, -w + 0.06, 0.45, dd, DARK),
+    box(w - 0.06, 0, dd - 0.06, w, 0.45, dd, DARK),
+    box(-w + 0.04, 0.28, -dd + 0.04, w - 0.04, 0.4, dd - 0.04, { 0.15, 0.08, 0.06 }),
+    box(-w + 0.1, 0.32, -dd + 0.12, w - 0.1, 0.36, dd - 0.12, { 1.0, 0.35, 0.1 }, 0.7),
+  }
+  for i = 0, 4 do
+    local z = -dd + 0.12 + i * (2 * dd - 0.24) / 4
+    out[#out + 1] = box(-w + 0.06, 0.48, z, w - 0.06, 0.52, z + 0.04, STEEL)
+  end
+  return out
+end
+function LOOK.crock(d)
+  local r = d.size[1] / 2
+  return {
+    cyl(0, 0, 0, r * 0.7, 0.08, 10, darker(d.color, 0.7)),
+    cyl(0, 0.08, 0, r, d.h - 0.22, 12, d.color),
+    cyl(0, d.h - 0.16, 0, r * 0.55, 0.08, 10, darker(d.color, 0.8)),
+    cyl(0, d.h - 0.08, 0, r * 0.72, 0.1, 10, darker(d.color, 0.65)),
+    P("sphere", { c = { 0, d.h - 0.02, 0 }, r = 0.06, h = 0.06, seg = 8, rings = 2, color = { 0.9, 0.75, 0.4 }, emissive = 0.4 }),
+  }
+end
 function LOOK.bouquet(d)
   local c = d.color
   return {

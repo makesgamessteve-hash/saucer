@@ -172,6 +172,15 @@ if(SAUCER_BUILD_TESTS)
   add_test(NAME game_garden2_guest COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-garden2-guest --quiet
            --seed 42 --local-players 2 --viewports 2 --script tests/game/garden2_guest.lua
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  # add-galley-2: learned recipes, a shared meal, the crock (VERSION stays 25)
+  add_test(NAME game_galley2 COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-galley2 --quiet
+           --seed 42 --script tests/game/galley2.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_galley2_restore_every_tick COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR}
+           --user-dir ${USERDIR}-galley2-ret --quiet --seed 42 --script tests/game/galley2.lua --restore-every-tick
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_galley2_guest COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-galley2-guest --quiet
+           --seed 42 --local-players 2 --viewports 2 --script tests/game/galley2_guest.lua
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # saves: write a seed-plus-diff save with one player, then load it into a two-player game (own user dir, ordered)
   add_test(NAME game_saves_write COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-saves --quiet
            --seed 42 --script tests/game/saves_write.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

@@ -25,6 +25,12 @@ function M.recipe(id)
   for _, r in ipairs(M.data().recipes) do
     if r.id == id then return r end
   end
+  local galley = M.data().galley
+  if galley then
+    for _, r in ipairs(galley) do
+      if r.id == id then return r end
+    end
+  end
   return nil
 end
 
@@ -37,9 +43,13 @@ function M.ensure(p)
 end
 
 function M.stock(p, id, n)
-  local pan = M.ensure(M.owner(state, p))
+  local who = M.owner(state, p)
+  local pan = M.ensure(who)
   pan[id] = (pan[id] or 0) + n
-  if pan[id] <= 0 then pan[id] = nil end
+  if pan[id] <= 0 then
+    pan[id] = nil
+    require("sim.cooking").clear_fresh(who, id)
+  end
 end
 
 -- can this recipe be cooked from the pantry? -> ok, missing ingredient id
@@ -75,9 +85,11 @@ function M.start(state, p, id, ctx)
     ctx.fx(state, p, "denied")
     return false
   end
+  local scale = require("sim.cooking").quality_for(state, host, r.needs, nil)
   for _, k in ipairs(saucer.util.sorted_keys(r.needs or {})) do M.stock(host, k, -r.needs[k]) end
   local s = M.data().cook_seconds or 3
   p.cooking = { recipe = id, left = s, total = s }
+  if scale > 1 then p.cooking.quality = scale end
   p.panel = false
   ctx.msg(state, p, "Cooking " .. r.name .. "...")
   return true
@@ -90,13 +102,15 @@ function M.step(state, p, dt, ctx)
   c.left = c.left - dt
   if c.left > 1e-9 then return nil end
   p.cooking = false
+  if c.galley then return require("sim.cooking").finish(state, p, c, ctx) end
   local r = M.recipe(c.recipe)
   local host = M.owner(state, p)
+  local scale = c.quality or 1
   local given = {}
   local function feed(q)
     if not q or given[q.index] then return end
     given[q.index] = true
-    for _, b in ipairs(saucer.util.sorted_keys(r.buffs or {})) do buffs.give(state, q, b, r.buffs[b]) end
+    for _, b in ipairs(saucer.util.sorted_keys(r.buffs or {})) do buffs.give(state, q, b, (r.buffs[b] or 0) * scale) end
   end
   feed(p)
   feed(host)
@@ -126,6 +140,8 @@ function M.rows(state, p, ctx)
     rows[#rows + 1] = { text = string.format("Pantry: %s x%d%s", M.name(id), pan[id], g and g.origin == "alien" and " (alien)" or ""),
       enabled = false }
   end
+  local extra = require("sim.cooking").extra_rows(state, p, ctx)
+  for i = 1, #extra do rows[#rows + 1] = extra[i] end
   rows[#rows + 1] = { text = "Close", act = function(_, pl) pl.panel = false end }
   return rows
 end

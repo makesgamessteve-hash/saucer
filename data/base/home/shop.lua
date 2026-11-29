@@ -43,4 +43,14 @@ return {
   { kind = "seed", id = "singbulb", n = 2 },
   { kind = "seed", id = "glassbloom", n = 2 },
   { kind = "seed", id = "choir", n = 2 },
+  -- add-galley-2: galley staples, and the oven, grill and crock
+  { kind = "ingredient", id = "rice", n = 2, price = 6 },
+  { kind = "ingredient", id = "brinefish", n = 2, price = 9 },
+  { kind = "ingredient", id = "salt", n = 2, price = 4 },
+  { kind = "ingredient", id = "flour", n = 2, price = 5 },
+  { kind = "ingredient", id = "honey", n = 2, price = 8 },
+  { kind = "ingredient", id = "mint", n = 2, price = 5 },
+  { kind = "furniture", id = "oven" },
+  { kind = "furniture", id = "grill" },
+  { kind = "furniture", id = "crock" },
 }

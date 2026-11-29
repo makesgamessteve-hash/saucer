@@ -135,9 +135,11 @@ function M.bed_harvest(state, p, bed_i, ctx)
     say(ctx, state, p, string.format("Cut %s: a dried bouquet for the store.", def.name), "bank")
   elseif def.yield == "pet" then
     require("sim.kitchen").stock(host, def.harvest, 1)
+    require("sim.cooking").note_fresh(state, host, def.harvest)
     say(ctx, state, p, string.format("Harvested %s: pet crumbs for the pantry.", def.name), "bank")
   else
     require("sim.kitchen").stock(host, def.harvest, 1)
+    require("sim.cooking").note_fresh(state, host, def.harvest)
     say(ctx, state, p, string.format("Harvested %s: 1 %s for the kitchen", def.name,
       require("sim.kitchen").name(def.harvest)), "bank")
   end
@@ -439,9 +441,11 @@ local function give_yield(state, host, p, spec, ctx)
     say(ctx, state, p, string.format("Cut %s: a dried bouquet for the store.", spec.name), "bank")
   elseif kind == "pet" then
     require("sim.kitchen").stock(host, spec.harvest, 1)
+    require("sim.cooking").note_fresh(state, host, spec.harvest)
     say(ctx, state, p, string.format("Harvested %s: pet crumbs for the pantry.", spec.name), "bank")
   else
     require("sim.kitchen").stock(host, spec.harvest, 1)
+    require("sim.cooking").note_fresh(state, host, spec.harvest)
     say(ctx, state, p, string.format("Harvested %s: 1 %s for the kitchen.", spec.name,
       require("sim.kitchen").name(spec.harvest)), "bank")
   end

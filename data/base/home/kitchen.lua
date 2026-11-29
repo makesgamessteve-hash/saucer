@@ -1,20 +1,41 @@
 -- SPDX-License-Identifier: MIT
--- The galley (OpenSpec add-holodeck-home-life): ingredients from traders and
--- from alien derelicts, recipes that need them, and the buffs a meal gives
--- (buff id -> sim minutes, see home/buffs.lua). The pantry starts with
--- `starter`. Cooking takes `cook_seconds` at the stove. Mods may override it.
+-- The galley (OpenSpec add-holodeck-home-life, add-galley-2): ingredients from
+-- traders and from alien derelicts, recipes that need them, and the buffs a
+-- meal gives (buff id -> sim minutes, see home/buffs.lua). The pantry starts
+-- with `starter`. Cooking takes `cook_seconds` at the stove. Mods may override
+-- it.
+--
+-- add-galley-2: tags, about twenty ingredients, a second list of learned
+-- recipes (`galley`), and the oven, grill and ferment crock. Those meals use
+-- the same small buffs as the stove. A fresh harvest lasts `quality` times
+-- as long. At most `max_meal_buffs` meal buffs are applied from one serving.
 return {
   cook_seconds = 3,
+  fresh_minutes = 480,
+  quality = 1.5,
+  max_meal_buffs = 2,
   starter = { noodles = 2, tea = 2 },
   ingredients = {
-    { id = "noodles",      name = "Station noodles",    origin = "trader" },
-    { id = "tea",          name = "Leaf tea",           origin = "trader" },
-    { id = "eggs",         name = "Hydro eggs",         origin = "trader" },
-    { id = "velari_spice", name = "Velari ember spice", origin = "alien" },
-    { id = "sunfruit",     name = "Oquun sunfruit",     origin = "alien" },
-    { id = "glowcap",      name = "Glowcap mushrooms",  origin = "alien" },
-    { id = "moonpear",     name = "Moonpear",           origin = "alien" },
-    { id = "pet_crumbs",   name = "Pet crumbs",         origin = "alien" },
+    { id = "noodles",      name = "Station noodles",    origin = "trader", tags = { "grain" } },
+    { id = "tea",          name = "Leaf tea",           origin = "trader", tags = { "leaf" } },
+    { id = "eggs",         name = "Hydro eggs",         origin = "trader", tags = { "protein" } },
+    { id = "velari_spice", name = "Velari ember spice", origin = "alien",  tags = { "spice" } },
+    { id = "sunfruit",     name = "Oquun sunfruit",     origin = "alien",  tags = { "fruit" } },
+    { id = "glowcap",      name = "Glowcap mushrooms",  origin = "alien",  tags = { "fungus" } },
+    { id = "moonpear",     name = "Moonpear",           origin = "alien",  tags = { "fruit" } },
+    { id = "pet_crumbs",   name = "Pet crumbs",         origin = "alien",  tags = { "protein", "pet" } },
+    { id = "rice",         name = "Station rice",       origin = "trader", tags = { "grain" } },
+    { id = "brinefish",    name = "Brinefish",          origin = "trader", tags = { "protein" } },
+    { id = "salt",         name = "Star salt",          origin = "trader", tags = { "spice" } },
+    { id = "flour",        name = "Mill flour",         origin = "trader", tags = { "grain" } },
+    { id = "honey",        name = "Comb honey",         origin = "trader", tags = { "fruit" } },
+    { id = "mint",         name = "Dock mint",          origin = "trader", tags = { "leaf" } },
+    { id = "skygrain",     name = "Skygrain",           origin = "alien",  tags = { "grain" } },
+    { id = "bitterleaf",   name = "Bitterleaf",         origin = "alien",  tags = { "spice" } },
+    { id = "cinder_nut",   name = "Cinder nut",         origin = "alien",  tags = { "protein" } },
+    { id = "pickle",       name = "Pickled fruit",      origin = "crock",  tags = { "sauce" } },
+    { id = "brew",         name = "Leaf brew",          origin = "crock",  tags = { "brew" } },
+    { id = "sauce",        name = "Ember sauce",        origin = "crock",  tags = { "sauce" } },
   },
   recipes = {
     { id = "snack", name = "Quick snack", needs = {}, buffs = { fed = 5 },
@@ -31,5 +52,82 @@ return {
       text = "A bowl of glowing stew. Keen and calm." },
     { id = "moonpear_cordial", name = "Moonpear cordial", needs = { moonpear = 1 }, buffs = { calm = 6 },
       text = "A cup of moonpear cordial. Calm: Scanner and Jammer recharge faster." },
+  },
+  -- Learned dishes. Buff minutes stay within the stove list above. `station`
+  -- is stove, oven or grill. `any` accepts a tag instead of one ingredient.
+  galley = {
+    { id = "pear_salad", name = "Two-fruit salad", station = "stove", learn = true,
+      any = { fruit = 2 }, buffs = { calm = 6, fed = 6 },
+      text = "Two kinds of fruit, cut thin. Calm and well fed." },
+    { id = "spice_broth", name = "Ember broth", station = "stove", learn = true,
+      needs = { tea = 1, velari_spice = 1 }, buffs = { keen = 8 },
+      text = "Tea woken with ember spice. Keen." },
+    { id = "crumb_mash", name = "Crumb mash", station = "stove", learn = true, pet = true,
+      needs = { pet_crumbs = 1, noodles = 1 }, buffs = { fed = 5 },
+      text = "A mash for a pet, and a bite for the cook. Well fed." },
+    { id = "moon_tea", name = "Moonpear tea", station = "stove", learn = true,
+      needs = { moonpear = 1, tea = 1 }, buffs = { calm = 6 },
+      text = "Moonpear steeped in leaf tea. Calm." },
+    { id = "garden_bowl", name = "Garden bowl", station = "stove", learn = true,
+      any = { fruit = 1, fungus = 1 }, buffs = { fed = 8, calm = 5 },
+      text = "Whatever the pots ripened, in one bowl. Well fed and calm." },
+    { id = "sunfruit_tart", name = "Sunfruit tart", station = "oven", learn = true,
+      needs = { eggs = 1, sunfruit = 1 }, buffs = { fed = 10, steady = 10 },
+      text = "A slow tart. Well fed and steady, the same as the omelette." },
+    { id = "ember_loaf", name = "Ember loaf", station = "oven", learn = true,
+      needs = { noodles = 1, velari_spice = 1 }, buffs = { fed = 10, keen = 10 },
+      text = "Noodles baked with ember spice. Well fed and keen." },
+    { id = "glowcap_pie", name = "Glowcap pie", station = "oven", learn = true,
+      needs = { noodles = 1, glowcap = 1 }, buffs = { keen = 8, calm = 8 },
+      text = "A pie of glowcaps. Keen and calm." },
+    { id = "moonpear_cake", name = "Moonpear cake", station = "oven", learn = true,
+      needs = { moonpear = 1, eggs = 1 }, buffs = { calm = 6 },
+      text = "A small moonpear cake. Calm." },
+    { id = "rice_bake", name = "Rice bake", station = "oven", learn = true,
+      needs = { rice = 1, brinefish = 1 }, buffs = { fed = 10 },
+      text = "Rice and brinefish from the oven. Well fed." },
+    { id = "gourd_skewer", name = "Gourd skewer", station = "grill", learn = true,
+      needs = { moonpear = 1, salt = 1 }, buffs = { fed = 8, keen = 8 },
+      text = "Moonpear over the coals. Well fed and keen." },
+    { id = "cap_skewer", name = "Cap skewer", station = "grill", learn = true,
+      needs = { glowcap = 1, salt = 1 }, buffs = { keen = 8 },
+      text = "Salted glowcaps on the grill. Keen." },
+    { id = "fish_grill", name = "Bitterfish", station = "grill", learn = true,
+      needs = { brinefish = 1, bitterleaf = 1 }, buffs = { fed = 8, steady = 8 },
+      text = "Brinefish and bitterleaf. Well fed and steady." },
+    { id = "nut_grill", name = "Cinder nuts", station = "grill", learn = true,
+      needs = { cinder_nut = 1, honey = 1 }, buffs = { fed = 8 },
+      text = "Honeyed cinder nuts. Well fed." },
+    { id = "velari_supper", name = "Velari supper", station = "stove", learn = true, civ = "velari",
+      needs = { noodles = 1, sauce = 1, velari_spice = 1 }, buffs = { fed = 10, keen = 10 },
+      text = "The Velari supper: noodles, ember sauce, ember spice. Well fed and keen." },
+    { id = "oquun_bloom", name = "Oquun bloom", station = "stove", learn = true, civ = "oquun",
+      needs = { sunfruit = 1, tea = 1, honey = 1 }, buffs = { fed = 8, calm = 8 },
+      text = "The Oquun bloom: sunfruit, tea and honey. Well fed and calm." },
+    { id = "brann_skillet", name = "Brann skillet", station = "grill", learn = true, civ = "brann",
+      needs = { rice = 1, brinefish = 1, salt = 1 }, buffs = { fed = 10 },
+      text = "The Brann skillet: rice, brinefish and salt. Well fed." },
+    { id = "lumen_cup", name = "Lumen cup", station = "stove", learn = true, civ = "lumen",
+      needs = { glowcap = 1, moonpear = 1, brew = 1 }, buffs = { keen = 8, calm = 6 },
+      text = "The Lumen cup: glowcap, moonpear and brew. Keen and calm." },
+    { id = "travellers_table", name = "Travellers' table", station = "stove", learn = true, shared = true,
+      any = { fruit = 1, fungus = 1 }, needs = { tea = 1 }, buffs = { fed = 8, calm = 8 },
+      text = "A shared table: fruit, fungus and tea. Well fed and calm." },
+  },
+  -- The crock works like the garden: ingredients become a pantry good over
+  -- sim minutes. Nothing about it runs per tick.
+  ferments = {
+    { id = "pickles", name = "Pickled fruit", any = { fruit = 1 }, minutes = 20, makes = "pickle", n = 1 },
+    { id = "leaf_brew", name = "Leaf brew", needs = { tea = 1 }, minutes = 30, makes = "brew", n = 1 },
+    { id = "ember_sauce", name = "Ember sauce", needs = { velari_spice = 1 }, minutes = 25, makes = "sauce", n = 1 },
+  },
+  -- Placed with edit mode. The stove stays the built-in.
+  stations = {
+    { id = "oven", name = "Deck oven", station = "oven", seconds = 8, price = 70, comfort = 2,
+      size = { 0.9, 0.7 }, h = 0.9, look = "oven", color = { 0.35, 0.32, 0.34 } },
+    { id = "grill", name = "Grill", station = "grill", seconds = 5, price = 48, comfort = 2,
+      size = { 0.9, 0.55 }, h = 0.85, look = "grill", color = { 0.25, 0.22, 0.2 } },
+    { id = "crock", name = "Ferment crock", station = "crock", minutes = 20, price = 36, comfort = 1,
+      size = { 0.5, 0.5 }, h = 0.7, look = "crock", color = { 0.62, 0.45, 0.32 } },
   },
 }

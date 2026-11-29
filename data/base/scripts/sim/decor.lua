@@ -34,7 +34,9 @@ end
 function M.furniture(id)
   local d = find(M.defs().furniture, id)
   if d then return d end
-  return require("sim.garden").piece(id)
+  local g = require("sim.garden").piece(id)
+  if g then return g end
+  return require("sim.cooking").piece(id)
 end
 function M.seed(id)
   local s = find(M.defs().seeds, id)
@@ -47,6 +49,8 @@ function M.catalog()
   for _, d in ipairs(M.defs().furniture) do list[#list + 1] = d end
   local extra = require("sim.garden").piece_defs()
   for i = 1, #extra do list[#list + 1] = extra[i] end
+  local galley = require("sim.cooking").piece_defs()
+  for i = 1, #galley do list[#list + 1] = galley[i] end
   return list
 end
 
@@ -220,6 +224,10 @@ function M.pick_up(state, p, ctx)
   local o = D.placed[i]
   if require("sim.garden").living(p, o.id) then
     if ctx then ctx.msg(state, p, "Empty it first: it still has plants.") end
+    return false
+  end
+  if require("sim.cooking").busy(p, o.id) then
+    if ctx then ctx.msg(state, p, "Empty it first: it is still fermenting.") end
     return false
   end
   table.remove(D.placed, i)

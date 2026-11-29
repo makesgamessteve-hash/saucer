@@ -149,6 +149,15 @@ function M.resolve(state, id)
     table.insert(lines, 1, "What we chose at the Heart:")
     return { title = "The Heart", kind = "clue", pages = { lines } }
   end
+  local cooked = id:match("^cookbook:(.+)$")
+  if cooked then
+    local r = require("sim.cooking").recipe(cooked)
+    local text = r and (r.text or r.name) or "(a blank recipe card)"
+    local lines = M.wrap(text)
+    table.insert(lines, 1, "")
+    table.insert(lines, 1, "First cooked in this galley:")
+    return { title = (r and r.name or cooked) .. " (recipe)", kind = "lore", pages = { lines } }
+  end
   if id == "memory" then
     local v = M.vars(state)
     local text = string.format("The %s remember %s. Their %s still sings: its next voice waits at site %d.",
@@ -213,6 +222,8 @@ function M.rows(state, p, ctx)
     rows[#rows + 1] = { text = string.format("Read %s%s%s", r.title, r.kind == "clue" and " (clue)" or "",
       e.read and "" or " *"), act = function(st, pl) M.open(st, pl, id, ctx) end }
   end
+  local study = require("sim.cooking").study_row(state, p, ctx)
+  if study then rows[#rows + 1] = study end
   rows[#rows + 1] = { text = "Close", act = function(_, pl) pl.panel = false end }
   return rows
 end
