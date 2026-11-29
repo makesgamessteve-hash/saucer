@@ -23,7 +23,8 @@ M.OLDEST = 2 -- the oldest format that still loads
 -- per-player fields that are transient UI and never saved
 M.SKIP = { msgs = true, fx = true, panel = true, tractor = true, ghost = true, ghost_size = true, ghost_pos = true,
            help = true, latched_by = true, jam_flash = true, scan_until = true, docked = true,
-           beam_console = true, hatch = true, holo_run = true, tv = true, reading = true, cooking = true,
+           beam_console = true, hatch = true, holo_run = true, annex_run = true, annex_bay = true,
+           tv = true, reading = true, cooking = true,
            lifeline = true, spike = true, visiting = true, vbody = true, shake = true, clamped_by = true,
            cut = true, beam_queue = true, lights_hold = true, edit = true }
 -- world state saved as diffs (filled by later systems)

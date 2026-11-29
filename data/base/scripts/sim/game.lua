@@ -329,14 +329,15 @@ function M.new_player(index, pos, yaw)
   return p
 end
 
-M.VERSION = 25 -- state version; saves made by a newer game are refused
+M.VERSION = 26 -- state version; saves made by a newer game are refused
 
 function M.init(state, ctx)
   require("sim.garden").reset_queue()
   require("sim.cooking").reset_queue()
+  require("sim.annex").reset_queue()
   M.state_ref = state
   local seed = ctx.seed
-  state.version = M.VERSION  -- v25: home layout overrides, edit mode, guest home-life (add-home-layout); v24: generated planets under body cities, concentric plans, shader-lit globes (add-generated-planets); v23: relic shape fixes; v21: styled relics use non-rectangular room-plan patterns (vary-relic-room-plans); v20: relics in far sectors, guarded, with their explored rooms and scans remembered (add-relic-stations, plan phase 8); v19: alien stations, bigger, move the trader, the far hangar and grow an alien wing inside (add-alien-stations); v18: realistic lighting (add-realistic-lighting); v17: suspicion meters, site alarms, guarded finds, cover, power cells, Spotters (add-strategic-sentries); v16: the fun fixes (add-fun-fixes); v15: megastructure stations move the trader and the far hangar (add-huge-stations); v14: landing gear, the hull hatch and the suit (add-dock-land-eva); v13: the run story (add-run-story); v12: sliding doors keep a goal and a hold timer (fix-bedroom-door); v11: seed-plus-diff saves (save format 3); v10: playtest recommendations (add-playtest-recs); v9: the wider dark (add-wider-dark); v8: on-foot excursions; v7: station visits
+  state.version = M.VERSION  -- v26: bedroom fold door and the Annex (add-fold-annex); v25: home layout overrides, edit mode, guest home-life (add-home-layout); v24: generated planets under body cities, concentric plans, shader-lit globes (add-generated-planets); v23: relic shape fixes; v21: styled relics use non-rectangular room-plan patterns (vary-relic-room-plans); v20: relics in far sectors, guarded, with their explored rooms and scans remembered (add-relic-stations, plan phase 8); v19: alien stations, bigger, move the trader, the far hangar and grow an alien wing inside (add-alien-stations); v18: realistic lighting (add-realistic-lighting); v17: suspicion meters, site alarms, guarded finds, cover, power cells, Spotters (add-strategic-sentries); v16: the fun fixes (add-fun-fixes); v15: megastructure stations move the trader and the far hangar (add-huge-stations); v14: landing gear, the hull hatch and the suit (add-dock-land-eva); v13: the run story (add-run-story); v12: sliding doors keep a goal and a hold timer (fix-bedroom-door); v11: seed-plus-diff saves (save format 3); v10: playtest recommendations (add-playtest-recs); v9: the wider dark (add-wider-dark); v8: on-foot excursions; v7: station visits
   state.seed = seed
   state.tick = 0
   civs.use(seed)
@@ -461,6 +462,7 @@ end
 -- where this player's eyes are (world) and where they look: the tractor and
 -- the camera both start here. On foot that is the body under the dome.
 function M.viewpoint(p, state)
+  if p.annex_run then return require("sim.annex").viewpoint(state, p) end
   if p.visiting and p.vbody then
     state = state or M.state_ref
     if state and state.players[p.visiting] then return coop.viewpoint(state, p) end
@@ -681,6 +683,10 @@ local function use(state, p)
   -- add-holodeck-home-life: inside a program, on the sofa, in a book, at the stove
   if p.holo_run then
     holo.use(state, p, ctx_fns)
+    return
+  end
+  if p.annex_run then
+    require("sim.annex").use(state, p, ctx_fns)
     return
   end
   if p.tv then
@@ -957,6 +963,15 @@ function M.pick_up(state, p, cand, site_idx)
     end
     if #c.items == 0 then table.remove(state.caches, cand.index) end
     msg(state, p, string.format("Recovered %d item%s from your cache", got, got == 1 and "" or "s"))
+    fx(state, p, "pickup")
+  elseif cand.kind == "fold_anchor" then
+    -- add-fold-annex: a relic vault's fold anchor. It is not sold.
+    p.looted[cand.key] = true
+    local it = items.stamp(p, cand.item, 1, civ and civ.id)
+    it.unique, it.ident, it.hot, it.value = true, true, false, 0
+    it.home = { kind = "anchor" }
+    p.hold[#p.hold + 1] = it
+    msg(state, p, "Got a Fold Anchor. It can hold a room open in the Annex.")
     fx(state, p, "pickup")
   elseif cand.kind == "find" then
     -- add-holodeck-home-life: a data core, a module, a book or an ingredient crate
@@ -1377,6 +1392,14 @@ step_player_inner = function(state, p, cmd, dt)
     return
   end
   if p.mode == "wake" then home.get_up(state, p, ctx_fns) end
+  if p.annex_run then
+    -- add-fold-annex: the corridor is its own space; the saucer holds station
+    if cmd:pressed("use") then require("sim.annex").use(state, p, ctx_fns) end
+    if p.annex_run then require("sim.annex").step(state, p, cmd, dt, ctx_fns) end
+    flight.step(ship, STILL, dt, mover(state, p))
+    world_step(state, p, dt)
+    return
+  end
   -- add-wider-dark: a guest walking a docked friend's dome
   if p.visiting then
     coop.step_visit(state, p, cmd, dt, ctx_fns)
@@ -1477,6 +1500,7 @@ step_player_inner = function(state, p, cmd, dt)
                             look = cmd:axis("look"), run = cmd:held("boost"), aim = cmd.aim }, dt, L, home.solids(L, p))
       p.body.yaw = saucer.math.wrap(p.body.yaw + comfort.snap(cmd))
       hulldoor.after_walk(state, p)
+      require("sim.annex").try_enter(state, p, ctx_fns)
     end
   end
   world_step(state, p, dt)
@@ -1571,6 +1595,7 @@ function M.step(state, cmds, dt)
     if p and cmds[i] then M.step_player(state, p, cmds[i], dt) end
   end
   homeedit.resolve(state, ctx_fns)
+  require("sim.annex").resolve(state, ctx_fns)
   require("sim.plans").resolve(state, ctx_fns)
   require("sim.garden").resolve(state, ctx_fns)
   require("sim.cooking").resolve(state, ctx_fns)

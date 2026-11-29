@@ -15,7 +15,7 @@ local function host() return T.state().players[1] end
 local function guest() return T.state().players[2] end
 
 T.assert(#T.state().players == 2, "two players")
-T.assert(game.VERSION == 25, "state version stays 25")
+T.assert(game.VERSION == 26, "state version is 26")
 T.assert(ap.pick(T, 1, host, "Get up"), "host got up")
 T.assert(ap.pick(T, 2, guest, "Get up"), "guest got up")
 local h, g = host(), guest()
@@ -53,5 +53,5 @@ T.assert(homeedit.guest_may("lab") == false, "the lab stays host-only")
 T.assert(homeedit.guest_may("trade") == false, "trade stays host-only")
 T.assert(homeedit.guest_may("hatch") == false, "the hatch stays host-only")
 T.assert(homeedit.guest_may("kitchen") == true, "the galley is home-life")
-T.assert(game.VERSION == 25, "version still 25")
+T.assert(game.VERSION == 26, "version still 26")
 T.assert(true, "guest galley path finished")

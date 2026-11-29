@@ -8,4 +8,6 @@ return {
   { id = "foldcore", name = "Fold Shard",category = "module",   size = 2, value = 140, domain = "fold" },
   { id = "idol",     name = "Idol",      category = "curio",    size = 3, value = 200, domain = "optics" },
   { id = "probe",    name = "Probe",     category = "tool",     size = 1, value = 70,  domain = "bio" },
+  -- add-fold-annex: not rolled. Relic vaults place it. It is not sold.
+  { id = "fold_anchor", name = "Fold Anchor", category = "curio", size = 1, value = 0, domain = "fold", fixed = true },
 }

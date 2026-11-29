@@ -542,6 +542,7 @@ function M.home_parts(v, A, o, d, tick)
                      tint = { 1, 0.8, 0.3, 0.35 + 0.15 * sm.sin(tick * 0.1) } })
     n = n + 1
   end
+  n = n + require("view.annex").membrane(v, A, o, function(lp) return at(d, lp) end, tick, d)
   return n
 end
 
@@ -1318,6 +1319,14 @@ function M.render(v, state, alpha)
     local hv = require("view.holo")
     hv.render(v, state, p)
     if v.xr and hv.cam then xrv.overlay(v, A, hv.cam, p, nil, state) elseif not v.xr then hud.draw(v, state, p, nil) end
+    if v.index == v.player then M.audio(state, p) end
+    return
+  end
+  if p.annex_run then
+    -- add-fold-annex: the corridor is its own space; the bedroom shows it as a membrane
+    local av = require("view.annex")
+    av.render(v, state, p)
+    if v.xr and av.cam then xrv.overlay(v, A, av.cam, p, nil, state) elseif not v.xr then hud.draw(v, state, p, nil) end
     if v.index == v.player then M.audio(state, p) end
     return
   end

@@ -86,6 +86,10 @@ return {
       label = "USE: HULL HATCH" },
     { id = "garden", kind = "garden", deck = 1, pos = { 0.3, 0.6, -6.6 }, radius = 1.6, room = "Lab",
       label = "USE: GARDEN" },
+    -- add-fold-annex: a narrow fold door beside the wardrobe. It is part of the
+    -- Villa from the first morning; Use or a walk-through steps into the Annex.
+    { id = "annex_door", kind = "annex", deck = 2, pos = { 6.3, -3.0, 2.6 }, radius = 1.5, room = "Bedroom",
+      label = "USE: FOLD DOOR" },
   },
   -- add-home-among-stars: display slots (plinth centre and top), garden beds
   -- ({ x0, z0, x1, z1 }) and where furniture may not go (stair openings, the
@@ -115,6 +119,15 @@ return {
   tv = { screen = { -3.025, 1.87, -0.2 }, w = 2.0, h = 1.1 },
   -- add-run-story: where the holotable's hologram hangs (world x, z; y above the dome deck)
   holotable = { x = -5.0, z = -0.2, y = 1.2 },
+  -- add-fold-annex: the membrane beside the wardrobe. `opening` is the walk-through
+  -- on the floor; `yaw` faces through it (+x); `back` is where you return.
+  annex_door = {
+    opening = { 7.35, 2.25, 8.45, 2.95 },
+    at = { 7.9, -3.0, 2.6 },
+    yaw = 1.5708,
+    back = { 6.3, -3.0, 2.6 },
+    back_yaw = -1.5708,
+  },
   -- sliding doors on the lower-deck partitions: open on their own when a body
   -- comes within `reach` (fix-bedroom-door: and stay open until every body is
   -- past reach + door_close_margin and door_min_open seconds have gone by),
@@ -147,6 +160,7 @@ return {
       planner = { -2.4, 0.6, 3.2 }, display1 = { -4.2, 0.6, 5.3 }, display4 = { 4.2, 0.6, 5.3 },
       display3 = { -2.6, 0.6, 6.5 }, display2 = { -5.6, 0.6, 4.3 }, display5 = { 5.4, 0.6, 4.6 }, display6 = { 2.6, 0.6, 6.5 }, trade_w = { 4.0, 0.6, -6.5 }, garden = { 0.3, 0.6, -6.6 },
       hatch_a = { -3.6, -3.0, -6.9 }, hatch = { 0.0, -3.0, -7.4 }, hatch_out = { 0.0, -3.0, -8.3 },
+      annex_corner = { 4.2, -3.0, 2.55 }, annex_door = { 6.3, -3.0, 2.6 },
     },
     links = {
       { "helm", "dome" }, { "dome", "aft" }, { "dome", "living" }, { "aft", "stair_top_in" },
@@ -157,6 +171,7 @@ return {
       { "bed_door_s", "engine" }, { "bath_door_s", "engine" }, { "aft", "lab_in" }, { "lab_in", "lab" }, { "aft", "trade_in" },
       { "stair_top_in", "trade_in" }, { "trade_in", "trade" }, { "aft", "kitchen_in" }, { "kitchen_in", "kitchen" },
       { "bath_door_s", "bed_door_s" },
+      { "bed_door_n", "annex_corner" }, { "annex_corner", "annex_door" },
       { "engine_w", "belly_top" }, { "belly_top", "belly_in" }, { "belly_in", "belly_low" }, { "belly_low", "belly_mid" },
       { "belly_mid", "belly_side" }, { "belly_side", "tractor" },
       { "engine_e", "holodeck" }, { "holodeck", "holo_arch" }, { "holo_arch", "holo_in" },
@@ -230,6 +245,9 @@ return {
     { deck = 2, kind = "bed",      id = "bed", station = "bed", box = { 3.0, 3.0, 6.0, 5.8 }, h = 0.55, color = { 0.90, 0.88, 0.80 } },
     { deck = 2, kind = "box",      id = "nightstand", box = { 1.4, 5.0, 2.4, 5.8 }, h = 0.6, color = { 0.45, 0.30, 0.20 } },
     { deck = 2, kind = "wardrobe", id = "wardrobe", box = { 5.4, 1.2, 7.0, 2.2 }, h = 2.2, color = { 0.50, 0.34, 0.22 } },
+    -- add-fold-annex: fold-blue jambs beside the wardrobe. The gap between them is the membrane.
+    { deck = 2, kind = "box", box = { 7.40, 2.02, 8.35, 2.22 }, h = 2.45, color = { 0.35, 0.62, 0.95 } },
+    { deck = 2, kind = "box", box = { 7.40, 2.98, 8.35, 3.18 }, h = 2.45, color = { 0.35, 0.62, 0.95 } },
     { deck = 2, kind = "rug",      id = "rug_bed", box = { 1.5, 1.8, 3.4, 6.5 }, h = 0.02, color = { 0.35, 0.30, 0.55 }, solid = false },
     -- bathroom
     { deck = 2, kind = "shower",   box = { -6.4, 2.6, -4.8, 4.2 }, h = 2.2, color = { 0.6, 0.85, 1.0 } },

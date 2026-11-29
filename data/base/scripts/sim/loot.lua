@@ -20,7 +20,8 @@ function M.roll(seed, max_size, tier, category)
   local rng = saucer.rng.new(seed)
   local pool = {}
   for _, t in ipairs(types) do
-    if t.size <= max_size and (not category or t.category == category) then pool[#pool + 1] = t end
+    -- fixed types (the fold anchor) are placed by hand, never rolled
+    if not t.fixed and t.size <= max_size and (not category or t.category == category) then pool[#pool + 1] = t end
   end
   local t = rng:pick(pool) or types[1]
   local rar = {}

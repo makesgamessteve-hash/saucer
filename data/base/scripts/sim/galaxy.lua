@@ -108,6 +108,7 @@ end
 -- is this saucer ready to fold? -> ok, reason
 function M.ready(state, p)
   local ship = p.ship
+  if require("sim.annex").occupied(state, p) then return false, "Someone is in the Annex" end
   if p.mode == "foot" then return false, "on foot" end
   if ship.size ~= 1 then return false, "not at Villa size" end
   if ship.morph then return false, "reshaping" end
@@ -119,6 +120,11 @@ end
 
 -- propose(state, p, to) -> ok, reason
 function M.propose(state, p, to, ctx)
+  if require("sim.annex").occupied(state, p) then
+    ctx.msg(state, p, "Someone is in the Annex")
+    ctx.fx(state, p, "denied")
+    return false, "Someone is in the Annex"
+  end
   local g = M.generate(state.seed)
   if not g.sectors[to] then return false, "no such sector" end
   if to == (state.sector_id or 1) then return false, "already here" end
