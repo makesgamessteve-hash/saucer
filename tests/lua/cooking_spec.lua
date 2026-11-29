@@ -93,7 +93,7 @@ describe("galley data", function()
     expect(buffs.defs().steady.stats.hull_regen).to_be(2)
     expect(cooking.recipe("sunfruit_tart").buffs.fed).to_be(cooking.recipe("sunfruit_omelette").buffs.fed)
     expect(cooking.recipe("sunfruit_tart").buffs.steady).to_be(10)
-    expect(game.VERSION).to_be(25)
+    expect(game.VERSION).to_be(26)
   end)
 end)
 

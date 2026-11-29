@@ -264,6 +264,12 @@ function M.light_factor(L, host, deck, x, z)
       end
     end
   end
+  -- add-fold-annex: a fitted Annex greenhouse is always lit, on its own deck
+  for _, r in ipairs(require("sim.annex").light_rooms(host)) do
+    if r.name == "Greenhouse" and r.deck == deck and inside(r.box, x, z) then
+      return 1, "greenhouse"
+    end
+  end
   if deck == 1 or deck == 3 then return 1, "window" end
   local range = plants().lamp_range
   if host and host.decor then

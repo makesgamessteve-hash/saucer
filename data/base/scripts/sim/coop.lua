@@ -231,6 +231,8 @@ function M.step_visit(state, p, cmd, dt, ctx)
   avatar.step(p.vbody, { move_x = cmd:axis("move_x"), move_z = cmd:axis("move_z"), turn = cmd:axis("turn"),
                          look = cmd:axis("look"), run = cmd:held("boost"), aim = cmd.aim }, dt, L,
     require("sim.home").solids(L, host, { p.vbody }))
+  require("sim.annex").try_enter(state, p, ctx)
+  if p.annex_run then return end
   if homeedit.step(state, p, cmd, ctx) then
     -- pick, place, cancel or undo
   elseif cmd:pressed("use") then

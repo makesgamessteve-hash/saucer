@@ -15,7 +15,7 @@ local function said(s)
   return false
 end
 
-T.assert(game.VERSION == 25, "state version stays 25")
+T.assert(game.VERSION == 26, "state version is 26")
 T.assert(get().mode == "wake", "wakes up to the title card")
 T.assert(get().home == nil, "a new game has no home table")
 T.assert(ap.pick(T, 1, get, "Get up"), "picked Get up")

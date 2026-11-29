@@ -76,7 +76,7 @@ describe("room plan data", function()
     expect(plans.color_of({ color = { 0.2, 0.3, 0.4 } })[2]).to_be(0.3)
     expect(plans.color_of({ lib = "not-a-material" })[1]).to_be(0.8)
     expect(cat.rooms[1]).to_be("Helm")
-    expect(game.VERSION).to_be(25)
+    expect(game.VERSION).to_be(26)
   end)
 end)
 

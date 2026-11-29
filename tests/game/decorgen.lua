@@ -36,7 +36,7 @@ local function place(kind, deck)
   homeedit.leave(T.state(), p, game.ctx, true)
 end
 
-T.assert(game.VERSION == 25, "state version stays 25")
+T.assert(game.VERSION == 26, "state version is 26")
 T.assert(get().home == nil, "a new game has no home table")
 T.wait(5)
 T.assert(get().home == nil, "stepping does not create p.home")
@@ -76,5 +76,5 @@ local kinds = {}
 for _, o in ipairs(get().decor.placed) do kinds[o.kind] = true end
 T.assert(kinds[relic_id] and kinds[keep_id], "both pieces are placed")
 T.assert(decor.comfort(T.state(), get()) >= 1, "placed decor counts toward comfort")
-T.assert(game.VERSION == 25, "version still 25")
+T.assert(game.VERSION == 26, "version still 26")
 T.assert(true, "decor path finished")

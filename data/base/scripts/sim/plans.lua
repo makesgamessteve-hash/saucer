@@ -268,12 +268,21 @@ local function mirror_private(L)
   end
   for i = 1, #(L.stations or {}) do
     local st = L.stations[i]
-    if st.deck == 2 and (st.kind == "bed" or st.kind == "shower") then
+    if st.deck == 2 and (st.kind == "bed" or st.kind == "shower" or st.kind == "annex") then
       st.pos = { 2 * axis - st.pos[1], st.pos[2], st.pos[3] }
     end
   end
+  if L.annex_door then
+    local d = L.annex_door
+    if d.opening then d.opening = mirror_box(d.opening, axis) end
+    if d.at then d.at = { 2 * axis - d.at[1], d.at[2], d.at[3] } end
+    if d.back then d.back = { 2 * axis - d.back[1], d.back[2], d.back[3] } end
+    d.yaw = d.yaw and -d.yaw or d.yaw
+    d.back_yaw = d.back_yaw and -d.back_yaw or d.back_yaw
+  end
   if L.nav and L.nav.nodes then
-    local names = { "bed", "shower", "bed_door_n", "bed_door_s", "bath_door_n", "bath_door_s" }
+    local names = { "bed", "shower", "bed_door_n", "bed_door_s", "bath_door_n", "bath_door_s",
+                    "annex_corner", "annex_door" }
     for i = 1, #names do
       local n = L.nav.nodes[names[i]]
       if n then n[1] = 2 * axis - n[1] end

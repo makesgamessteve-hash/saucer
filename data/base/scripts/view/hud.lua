@@ -193,6 +193,13 @@ function M.status(p, state)
     local pr = host and host.holo_run and holo.program(host.holo_run.id)
     return "HOLODECK: " .. (pr and pr.name:upper() or "PROGRAM"), state and holo.hint(state, p) or nil
   end
+  if p.annex_run then
+    local annex = require("sim.annex")
+    local host = state and annex.host_of(state, p) or p
+    local id = p.annex_run.room and annex.room_of(host, p.annex_run.room)
+    local room = id and annex.room(id)
+    return room and room.name:upper() or "ANNEX", "USE: FOLD DOOR"
+  end
   if p.mode == "foot" and p.station and state then return require("sim.visit").status(state, p) end
   if p.mode == "foot" and p.excursion and state then return require("sim.excursion").status(state, p) end
   if p.tv then return "LIVING ROOM - TV", "USE: NEXT CHANNEL  MOVE: GET UP" end

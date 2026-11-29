@@ -473,6 +473,9 @@ function M.undo(state, p, ctx)
   elseif ev.typ == "plan" then
     require("sim.plans").restore(host, ev.from)
     if ctx then ctx.msg(state, p, "Undid the room plan.") end
+  elseif ev.typ == "annex" then
+    require("sim.annex").revert(host, ev)
+    if ctx then ctx.msg(state, p, "Undid it. The anchor is back.") end
   end
   return true
 end

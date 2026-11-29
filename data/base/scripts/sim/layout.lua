@@ -3,9 +3,10 @@
 -- base table in saucer/interior.lua is shared. When a player has moved a
 -- built-in, or applied a room plan, of(p) returns a copy. p.home is created
 -- on first use so a game that never edits and never applies a plan keeps its
--- hashes (VERSION stays 25; p.home.plan is absent until a plan is accepted,
--- p.home.pots until someone plants, composts or pockets a seed, and
--- p.home.curios until someone pockets a relic piece or a souvenir).
+-- hashes (VERSION is 26 because the bedroom fold door is in the base layout;
+-- p.home.plan is absent until a plan is accepted, p.home.pots until someone
+-- plants, p.home.curios until someone pockets a relic piece or a souvenir,
+-- and p.home.annex until someone steps into the Annex or spends an anchor).
 local data = require("lib.data")
 local M = {}
 
@@ -228,6 +229,13 @@ function M.copy_layout(B)
       for k, v in pairs(d) do n[k] = (k == "box") and copy_vec(v) or v end
       L.doors[i] = n
     end
+  end
+  if B.annex_door then
+    local d = B.annex_door
+    L.annex_door = {
+      opening = copy_vec(d.opening), at = copy_vec(d.at), yaw = d.yaw,
+      back = copy_vec(d.back), back_yaw = d.back_yaw,
+    }
   end
   return L
 end
