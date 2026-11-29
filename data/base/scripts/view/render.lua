@@ -1129,6 +1129,26 @@ function M.draw_transit(v, A, state, cam, r, st)
   end
 end
 
+-- add-decor-sources: a civ's souvenir stall on the market street. View only.
+-- Drawn when the camera is close; a flyby does not build it.
+function M.draw_stall(v, A, site, ruin, cam)
+  if not (v and site and ruin and ruin.city and cam and cam.pos) then return 0 end
+  local decorgen = require("sim.decorgen")
+  local spot = decorgen.stall_at(site, ruin)
+  if not spot then return 0 end
+  local dx = spot.pos[1] - cam.pos[1]
+  local dy = spot.pos[2] - cam.pos[2]
+  local dz = spot.pos[3] - cam.pos[3]
+  if dx * dx + dy * dy + dz * dz > 48 * 48 then return 0 end
+  local piece = decorgen.stall_piece(site)
+  if not piece then return 0 end
+  local m = decor_mesh("stall:" .. tostring(site.seed), function()
+    return { parts = decorgen.stall_parts(piece) }
+  end)
+  v:mesh(m, { pos = spot.pos, yaw = spot.yaw or 0 })
+  return 1
+end
+
 function M.draw_ruins(v, A, state, cam, xr)
   local st = { chunks = 0, culled = 0, lod = 0, detail = 0, built = 0, outer_built = 0 }
   local function draw_detail(set, ch)
@@ -1152,6 +1172,7 @@ function M.draw_ruins(v, A, state, cam, xr)
   st.relic_rooms, st.relic_culled = rs.rooms, rs.culled
   for i, site in ipairs(state.sector.sites) do
     local r = game.ruin(i)
+    if r and r.city then st.stalls = (st.stalls or 0) + M.draw_stall(v, A, site, r, cam) end
     if r and not r.relic then
       local set = assets.ruin_chunks(r, site.pos)
       local tex = assets.kit_texture(A, set.kit)

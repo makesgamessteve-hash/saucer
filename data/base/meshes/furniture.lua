@@ -191,6 +191,79 @@ function LOOK.bouquet(d)
     P("sphere", { c = { -0.07, 0.36, -0.02 }, r = 0.07, h = 0.07, seg = 6, rings = 2, color = { 0.5, 0.8, 1 }, emissive = 0.3 }),
   }
 end
+local function band(d, y, h, col, em)
+  local w = d.size[1] / 2
+  return box(-w, y, -d.size[2] / 2, w, y + h, d.size[2] / 2, col, em)
+end
+function LOOK.curio(d)
+  local c, a = d.color or { 0.7, 0.6, 0.5 }, d.accent or { 0.9, 0.8, 0.4 }
+  local h, w = d.h or 0.8, (d.size and d.size[1] or 0.4) / 2
+  local prim, edge = d.prim or "box", d.edge or "chamfer"
+  local glow = d.glow or 0
+  local out = {}
+  if d.form == "plaque" or d.form == "hanging" then
+    out[1] = box(-w, 0, -0.03, w, h, 0.03, c)
+    local n = d.marks or 3
+    for i = 0, n - 1 do
+      local y = 0.08 + i * (h - 0.16) / math.max(1, n)
+      out[#out + 1] = box(-w + 0.06, y, -0.04, w - 0.06, y + 0.04, -0.02, a, glow)
+    end
+    return out
+  end
+  out[1] = cyl(0, 0, 0, w * 0.95, 0.06, 8, DARK)
+  if d.form == "lantern" or prim == "shard" or prim == "cyl" then
+    out[#out + 1] = cyl(0, 0.06, 0, 0.04, h * 0.55, 6, a)
+    out[#out + 1] = P("sphere", { c = { 0, h * 0.72, 0 }, r = w * 0.55, h = w * 0.55, seg = 8, rings = 3,
+      color = c, emissive = math.max(glow, 0.45) })
+  elseif prim == "sphere" or prim == "blob" or prim == "torus" then
+    out[#out + 1] = P("sphere", { c = { 0, 0.22, 0 }, r = w * 0.7, h = 0.2, seg = 8, rings = 3, color = c })
+    out[#out + 1] = P("sphere", { c = { 0, h * 0.62, 0 }, r = w * 0.45, h = w * 0.5, seg = 8, rings = 3, color = a, emissive = glow })
+  else
+    out[#out + 1] = box(-w * 0.8, 0.06, -w * 0.8, w * 0.8, h * 0.45, w * 0.8, c)
+    out[#out + 1] = box(-w * 0.45, h * 0.45, -w * 0.45, w * 0.45, h, w * 0.45, a, glow)
+  end
+  if edge == "fluted" or edge == "round" then
+    out[#out + 1] = cyl(0, h * 0.35, 0, w * 0.55, 0.05, 10, a, glow)
+  elseif edge == "serrated" or edge == "hard" then
+    out[#out + 1] = P("cone", { c = { w * 0.35, 0.08, 0 }, r = 0.06, r1 = 0, h = h * 0.35, seg = 4, color = a })
+    out[#out + 1] = P("cone", { c = { -w * 0.35, 0.08, 0 }, r = 0.06, r1 = 0, h = h * 0.28, seg = 4, color = c })
+  else
+    out[#out + 1] = band(d, 0.06, 0.05, a, glow)
+  end
+  local n = math.min(d.sym or 1, 4)
+  if n >= 2 then
+    for i = 1, n do
+      local ang = (i - 1) * 6.28318 / n
+      local x = saucer.math.cos(ang) * w * 0.7
+      local z = saucer.math.sin(ang) * w * 0.7
+      out[#out + 1] = P("sphere", { c = { x, h * 0.4, z }, r = 0.04, h = 0.04, seg = 6, rings = 2, color = a, emissive = glow })
+    end
+  end
+  return out
+end
+function LOOK.keepsake(d)
+  local c, a = d.color or { 0.5, 0.5, 0.5 }, d.accent or { 0.8, 0.7, 0.4 }
+  local h = d.h or 0.5
+  if d.form == "crystal" then
+    return {
+      cyl(0, 0, 0, 0.16, 0.05, 6, DARK),
+      P("cone", { c = { 0, 0.05, 0 }, r = 0.12, r1 = 0, h = h, seg = 5, color = c, emissive = d.glow or 0.7 }),
+      P("cone", { c = { 0.08, 0.05, 0.02 }, r = 0.06, r1 = 0, h = h * 0.6, seg = 4, color = a, emissive = d.glow or 0.7 }),
+    }
+  elseif d.form == "frond" then
+    return {
+      cyl(0, 0, 0, 0.03, h * 0.7, 5, { 0.35, 0.28, 0.16 }),
+      P("cone", { c = { 0.06, h * 0.35, 0 }, r = 0.1, r1 = 0.01, h = 0.16, seg = 4, color = c }),
+      P("cone", { c = { -0.07, h * 0.5, 0.02 }, r = 0.09, r1 = 0.01, h = 0.14, seg = 4, color = a }),
+      P("sphere", { c = { 0, h * 0.75, 0 }, r = 0.06, h = 0.06, seg = 6, rings = 2, color = c, emissive = d.glow or 0.1 }),
+    }
+  end
+  return {
+    box(-0.16, 0, -0.12, 0.14, h * 0.55, 0.12, c),
+    box(-0.06, h * 0.4, -0.14, 0.16, h, 0.08, a),
+    cyl(0, 0, 0, 0.18, 0.04, 7, DARK),
+  }
+end
 M.LOOK = LOOK
 
 function M.furniture(def)

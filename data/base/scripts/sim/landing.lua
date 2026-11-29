@@ -193,6 +193,18 @@ function M.flora(state, p)
   if not id then return nil end
   return id, idx
 end
+
+-- a planet souvenir from the body under the gear. Pure, and on its own child
+-- seed, so the flora roll is untouched. Nil unless the saucer is down on a
+-- city world. Pocketing it is decorgen.claim.
+function M.souvenir(state, p)
+  if not M.landed(p) then return nil end
+  local idx = p.berth.site
+  local site = state.sector and state.sector.sites and state.sector.sites[idx]
+  local piece = require("sim.decorgen").planet_piece(site)
+  if not piece then return nil end
+  return piece, idx
+end
 function M.anchored(p) return p.berth ~= nil and p.berth ~= false end
 
 local function smooth(t) return t * t * (3 - 2 * t) end
