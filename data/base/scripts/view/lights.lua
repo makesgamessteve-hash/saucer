@@ -55,6 +55,15 @@ function M.star(seed, sid)
   local key = tostring(seed) .. ":" .. tostring(sid)
   local s = stars[key]
   if s then return s end
+  -- add-station-settings: a far sector's star is its setting's (kind, colour, brightness, glow size, direction);
+  -- the home sector keeps the star it always had
+  local set = require("sim.settings").star(seed, sid)
+  if set then
+    s = { kind = set.kind, name = set.name, color = set.color, intensity = M.SUN * set.k, dir = set.dir,
+          size = set.size, pair = set.pair }
+    stars[key] = s
+    return s
+  end
   local h = hash(math.floor(seed) & 0x7fffffff, math.floor(sid), 7)
   local def = M.STARS[h % #M.STARS + 1]
   local yaw = ((h >> 4) % 3600) / 3600 * sm.tau
@@ -65,6 +74,9 @@ function M.star(seed, sid)
   stars[key] = s
   return s
 end
+
+-- forget the cached stars (tools/shots/settings.lua, after sim/settings.lua's M.force changes)
+function M.forget_stars() stars = {} end
 
 -- the colours a place's lamps come in
 M.PALETTES = {
@@ -359,11 +371,20 @@ end
 -- the star itself in the sky (a glow far off along its direction)
 function M.sky(v, A, eye, star)
   if not A.tex.glow then return 0 end
+  -- add-station-settings: the glow's size follows the star (a red giant fills a patch of sky, a white dwarf is a
+  -- point, a rogue planet's sky has none) and a binary star shows its companion
+  local k = star.size or 1
+  if k <= 0 then return 0 end
   local d = star.dir
-  spr.light(v, A, { eye[1] + d[1] * 1800, eye[2] + d[2] * 1800, eye[3] + d[3] * 1800 }, 260,
-            { tint = { star.color[1], star.color[2], star.color[3], 0.85 }, sky = true })
-  spr.spark(v, A, { eye[1] + d[1] * 1800, eye[2] + d[2] * 1800, eye[3] + d[3] * 1800 }, 90,
-            { tint = { 1, 1, 1, 1 }, sky = true })
+  local c = { eye[1] + d[1] * 1800, eye[2] + d[2] * 1800, eye[3] + d[3] * 1800 }
+  spr.light(v, A, c, 260 * k, { tint = { star.color[1], star.color[2], star.color[3], 0.85 }, sky = true })
+  spr.spark(v, A, c, 90 * math.max(0.5, math.min(k, 1.6)), { tint = { 1, 1, 1, 1 }, sky = true })
+  if star.pair then
+    local q = { c[1] + 150 * d[3], c[2] + 60, c[3] - 150 * d[1] }
+    spr.light(v, A, q, 150 * k, { tint = { star.pair[1], star.pair[2], star.pair[3], 0.85 }, sky = true })
+    spr.spark(v, A, q, 55, { tint = { 1, 1, 1, 1 }, sky = true })
+    return 4
+  end
   return 2
 end
 

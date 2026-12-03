@@ -403,7 +403,7 @@ local function decor_mesh(key, recipe)
 end
 M.CATEGORY_TINT = { curio = { 1, 0.75, 0.3, 1 }, tool = { 0.4, 0.9, 1, 1 }, material = { 0.7, 0.75, 0.8, 1 },
                     module = { 0.5, 1, 0.6, 1 } }
-function M.decor(v, A, o, d, state)
+function M.decor(v, A, o, d, state, only_deck)
   local D = o.decor
   if not D then return 0 end
   local decor = require("sim.decor")
@@ -412,7 +412,7 @@ function M.decor(v, A, o, d, state)
   local n = 0
   for _, pc in ipairs(D.placed) do
     local def = decor.furniture(pc.kind)
-    if def then
+    if def and (not only_deck or pc.deck == only_deck) then
       local m = decor_mesh("f:" .. pc.kind, function() return fm.furniture(def) end)
       local yaw = pc.turn and (pc.turn * math.pi / 12) or ((pc.q or 0) * math.pi / 2)
       local y = L.decks[pc.deck].floor
@@ -802,7 +802,32 @@ end
 M.last_scan = {}
 
 -- the Villa's rooms, each folding on its own (sim/fold.lua) plus the doors
-function M.rooms(v, A, o, d, state)
+-- add-station-settings: is a world point (the eye) outside the drawn hull? Hull-local, against the lathe profile
+-- of sim/landing.lua (above the rim the glass dome is see-through, so only the 13 m rim radius counts there).
+function M.eye_outside(d, wp)
+  if not wp then return false end
+  local k = type(d.scale) == "number" and d.scale or 1
+  if k <= 0 then return false end
+  local l = avatar.rot(-d.yaw, { (wp[1] - d.pos[1]) / k, (wp[2] - d.pos[2]) / k, (wp[3] - d.pos[3]) / k })
+  local roll = d.roll or 0
+  if roll ~= 0 then
+    local c, s = sm.cos(-roll), sm.sin(-roll)
+    l = { l[1] * c - l[2] * s, l[1] * s + l[2] * c, l[3] }
+  end
+  local y = l[2]
+  if y < -5.6 then return true end
+  local r = sm.sqrt(l[1] * l[1] + l[3] * l[3])
+  return r > require("sim.landing").hull_radius(math.min(y, -0.9)) - 0.05
+end
+
+-- add-station-settings: from outside the hull only the dome deck (deck 1) can be seen, through the glass; the
+-- lower decks sit behind the opaque hull, and their rooms poke through its curved belly (white slivers) or close in
+-- round you as dark slabs once you are out on the stairs. -> may this group be drawn?
+function M.room_visible(g, outside)
+  return not outside or g.deck == 1
+end
+
+function M.rooms(v, A, o, d, state, outside)
   local layout = require("sim.layout")
   local L = layout.of(o)
   local assets = require("view.assets")
@@ -815,7 +840,7 @@ function M.rooms(v, A, o, d, state)
   for _, g in ipairs(fold.groups(L)) do
     local a = amounts[g.id] or 0
     local m = groups[g.id]
-    if a < 1 and m then
+    if a < 1 and m and M.room_visible(g, outside) then
       local lp, sc = fold.transform(g, a, { eye[1], g.anchor[2], eye[3] })
       local opts = { pos = at(d, lp), yaw = d.yaw, roll = d.roll, scale = { sc[1] * d.scale, sc[2] * d.scale, sc[3] * d.scale } }
       v:mesh(m, opts)
@@ -842,10 +867,10 @@ function M.rooms(v, A, o, d, state)
                                      scale = d.scale }) end
     end
     if state then M.console(v, A, state, o, d) end
-    if state and (amounts["3:Tractor room"] or 0) == 0 then M.beam_console(v, A, state, o, d) end
-    if (amounts["2:Engine room"] or 0) == 0 then M.engine_parts(v, A, d, state and state.tick or 0) end
+    if state and not outside and (amounts["3:Tractor room"] or 0) == 0 then M.beam_console(v, A, state, o, d) end
+    if not outside and (amounts["2:Engine room"] or 0) == 0 then M.engine_parts(v, A, d, state and state.tick or 0) end
     M.home_parts(v, A, o, d, state and state.tick or 0)
-    if state and (amounts["1:Living room"] or 0) == 0 then M.decor(v, A, o, d, state) end
+    if state and (amounts["1:Living room"] or 0) == 0 then M.decor(v, A, o, d, state, outside and 1 or nil) end
     if state then M.edit_ghost(v, A, o, d, state, L) end
   end
   return drawn
@@ -949,7 +974,7 @@ local function draw_saucer(v, A, o, own_eyes, state, xr, cam)
   if c.interior and far then
     v:mesh(A.glass, { pos = d.pos, yaw = d.yaw, roll = d.roll, scale = d.scale, ghost = true, tint = { 0.55, 0.8, 1, 0.3 } })
   elseif c.interior then
-    M.rooms(v, A, o, d, state)
+    M.rooms(v, A, o, d, state, cam and not o.ship.morph and M.eye_outside(d, cam.pos))
     if not o.ship.morph then M.draw_hatch(v, A, o, d) end
     if not o.ship.morph then require("view.gear").draw(v, A, o, d) end
     if v.player == o.index and o.mode == "helm" and not o.berth and not o.ship.morph then require("view.gear").markers(v, A, state, o) end
@@ -982,18 +1007,21 @@ end
 M.SKY = {
   { tex = "nebula", pal = "base", at = { 700, 160, 520 }, size = 900, tint = { 0.8, 0.7, 1, 0.9 } },
   { tex = "nebula_b", pal = "sky", at = { -820, -120, -300 }, size = 760, tint = { 1, 0.9, 0.85, 0.85 } },
-  { tex = "planet", pal = "sky", at = { -380, 260, 760 }, size = 210, tint = { 1, 1, 1, 1 } },
   { tex = "galaxy", pal = "sky", at = { 860, -260, -420 }, size = 260, tint = { 0.9, 0.9, 1, 0.8 } },
 }
 -- (add-alien-cities-2: drawn with the sky, so a tower however far stands in front of them)
-function M.sky(v, A, eye)
+-- add-station-settings: the ringed giant billboard was the same in every sector, so it is gone (each sector's
+-- setting brings its own worlds, view/settings.lua); a far sector turns the nebulae and the galaxy round by its
+-- setting's bearing, so the sky differs from fold to fold. turn = that bearing (nil or 0 at home).
+function M.sky(v, A, eye, turn)
   local n = 0
-  local hide_planet = planet.hide_sky_billboard()
+  local c, sn = sm.cos(turn or 0), sm.sin(turn or 0)
   for _, s in ipairs(M.SKY) do
-    if not (hide_planet and s.tex == "planet") then
+    do
       local tex = A.tex[s.tex]
       if tex then
-        v:billboard(tex, { eye[1] + s.at[1], eye[2] + s.at[2], eye[3] + s.at[3] }, s.size,
+        local ax, az = s.at[1] * c + s.at[3] * sn, -s.at[1] * sn + s.at[3] * c
+        v:billboard(tex, { eye[1] + ax, eye[2] + s.at[2], eye[3] + az }, s.size,
                     { palette = A.pal[s.pal] or A.pal.base, tint = s.tint, sky = true })
         n = n + 1
       end
@@ -1354,14 +1382,19 @@ function M.render(v, state, alpha)
   end
   -- add-generated-planets: in a sector with a body, space fog is thin enough to see the globe from orbit
   -- (the usual density swallows anything 20 km away). City air keeps the old haze.
-  v:fog(cenv or { color = { 0.02, 0.02, 0.06 },
+  -- add-station-settings: the sector's setting (its worlds, rocks, star and air)
+  local settingsv = require("view.settings")
+  local set = settingsv.current(state)
+  v:fog(cenv or settingsv.fog(set, { color = { 0.02, 0.02, 0.06 },
           density = (#planet.live() > 0 and 0.000003 or M.FOG),
           clear = { 0.0, 0.0, 0.025 }, light = { 0.35, 0.8, 0.45 },
-          ambient = 0.55 })
+          ambient = 0.55 }))
   -- add-realistic-lighting: the star outside, the lamps of every place near the eye (view/lights.lua)
   local lit = lightsv.begin(v, state, p, cam, cenv)
   if not (cenv and cenv.day > 0.55) then v:mesh(A.stars, { pos = cam.pos, sky = true }) end
-  if not (cenv and cenv.day > 0.55) then M.sky(v, A, cam.pos) end
+  -- (a rogue planet's sky has no nebula glow: it is far from everything)
+  if not (cenv and cenv.day > 0.55) and not (set and set.no_nebula) then M.sky(v, A, cam.pos, set and (state.sector_id or 1) ~= 1 and set.yaw or 0) end
+  if set and not (cenv and cenv.day > 0.55) then settingsv.sky(v, A, cam.pos, set, lit.star) end
   -- add-generated-planets: the body sits behind the city and in front of the stars
   planetv.draw(v, A, state, cam)
   if not lit.inside then lightsv.sky(v, A, cam.pos, lit.star) end
@@ -1369,6 +1402,7 @@ function M.render(v, state, alpha)
   lightsv.bays(v, state, cam.pos, state.tick)
   -- derelicts, in chunks: culled against the view, far sites as one silhouette
   M.draw_ruins(v, A, state, cam, v.xr)
+  if set then settingsv.rocks(v, A, cam, set, lit.star) end
   -- add-huge-stations: every trader's station, a kilometre-scale megastructure (view/stationhull.lua)
   require("view.stationhull").draw(v, A, state, cam, state.tick + (alpha or 0))
   require("view.dock").draw(v, A, state, cam)
