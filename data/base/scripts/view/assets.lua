@@ -192,6 +192,9 @@ function M.init()
   cache.thrusters = require("lib.data").load("meshes/saucer.lua").THRUSTERS
   cache.unit = saucer.mesh.build({ parts = { { kind = "box", min = { -0.5, -0.5, -0.5 }, max = { 0.5, 0.5, 0.5 },
                                               color = { 1, 1, 1 }, emissive = 1 } } })
+  -- a unit sphere (diameter 1, like A.unit) for soft pet bodies such as the puffball
+  cache.sphere = saucer.mesh.build({ parts = { { kind = "sphere", c = { 0, 0, 0 }, r = 0.5, h = 0.5,
+                                                seg = 10, rings = 5, color = { 1, 1, 1 }, emissive = 1 } } })
   -- add-on-foot-excursions: the strongroom shutter, a hand-lock coupling and
   -- a grid console (all facing +z, sized in meters; the shutter is a unit slab)
   cache.foot = M.foot_meshes()

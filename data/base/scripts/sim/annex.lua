@@ -711,6 +711,9 @@ function M.use_room(state, p, ctx)
     say(ctx, state, p, "The steam eases the journey.")
     return true
   end
+  if id == "habitat" then
+    return require("sim.pets").use_habitat(state, p, ctx)
+  end
   return false
 end
 

@@ -371,4 +371,10 @@ function M.souvenir(site)
   return require("sim.decorgen").stall_piece(site)
 end
 
+-- a city pet shop offer. Own child seed, so market seeds and souvenirs stay put.
+function M.market_pet(site)
+  if not site or not site.city or not site.seed then return nil end
+  return require("sim.pets").shop_offer(site)
+end
+
 return M

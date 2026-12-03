@@ -124,7 +124,7 @@ describe("annex view", function()
 
   it("builds a kit room for each fitted annex type under budget", function()
     local kit = require("lib.meshkit")
-    for _, id in ipairs({ "greenhouse", "workshop", "trophy", "pool", "aquarium", "observatory", "larder", "sauna" }) do
+    for _, id in ipairs({ "greenhouse", "workshop", "trophy", "pool", "aquarium", "observatory", "larder", "sauna", "habitat" }) do
       local r = kit.recipe("annex", { part = id, w = 10, d = 8, side = "L" }, 1)
       expect(#r.parts > 8).to_be(true)
       local mesh, _, stats = kit.build("annex", { part = id, w = 10, d = 8, side = "L" }, 1)
