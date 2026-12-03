@@ -48,6 +48,13 @@ M.THRUSTERS = {
   belly_y = -5.68,
   rear = { { -2.2, -1.5, -12.7 }, { 2.2, -1.5, -12.7 } },                          -- nozzle tips
 }
+-- the hull doorway: the belly slope's lathe leaves out azimuth pi +- 0.1 from r 7.5 to the rim (villa_hull)
+M.DOOR_GAP = { at = sm.pi, half = 0.1, r0 = 7.5 }
+-- does a hull part at azimuth a (plus its own half width w) reach into the doorway?
+function M.in_door_gap(a, w)
+  local d = math.abs(sm.wrap(a - M.DOOR_GAP.at))
+  return d < M.DOOR_GAP.half + (w or 0)
+end
 function M.villa_detail()
   local parts = {}
   local function add(p) parts[#parts + 1] = p end
@@ -57,15 +64,31 @@ function M.villa_detail()
     local sa, ca = sm.sin(a), sm.cos(a)
     for i = 1, #PROFILE - 2, 2 do
       local r0, y0, r1, y1 = PROFILE[i], PROFILE[i + 1], PROFILE[i + 2], PROFILE[i + 3]
+      -- add-station-settings: no seam across the hull doorway (it ran down the middle of the way out, a dark pole)
+      if not (r0 >= M.DOOR_GAP.r0 - 0.01 and M.in_door_gap(a, 0)) then
       local dr, dy = r1 - r0, y1 - y0
       local len = sm.sqrt(dr * dr + dy * dy)
       local nr, ny = dy / len * 0.04, -dr / len * 0.04
       add(props.bar({ sa * (r0 + nr), y0 + ny, ca * (r0 + nr) }, { sa * (r1 + nr), y1 + ny, ca * (r1 + nr) }, 0.09, 0.05, SEAM))
+      end
     end
   end
   -- circumferential seams at the profile corners and halfway along each panel
+  -- (add-station-settings: the ones on the doorway's slope are open across it, as the skin is: 32 chords, the
+  -- doorway's left out, so no bar crosses the way out above your head)
   for _, rc in ipairs({ { 5.1, -5.25 }, { 7.5, -4.9 }, { 9.55, -3.75 }, { 11.6, -2.6 } }) do
-    add(P("ring", { c = { 0, rc[2] - 0.05, 0 }, rin = rc[1] - 0.12, r = rc[1] + 0.06, h = 0.1, seg = 32, color = SEAM }))
+    if rc[1] < M.DOOR_GAP.r0 then
+      add(P("ring", { c = { 0, rc[2] - 0.05, 0 }, rin = rc[1] - 0.12, r = rc[1] + 0.06, h = 0.1, seg = 32, color = SEAM }))
+    else
+      local rr = rc[1] - 0.03
+      for k = 0, 31 do
+        local a0, a1 = k * sm.tau / 32, (k + 1) * sm.tau / 32
+        if not M.in_door_gap((a0 + a1) / 2, sm.tau / 64) then
+          add(props.bar({ sm.sin(a0) * rr, rc[2] - 0.05, sm.cos(a0) * rr }, { sm.sin(a1) * rr, rc[2] - 0.05, sm.cos(a1) * rr },
+                        0.1, 0.1, SEAM))
+        end
+      end
+    end
   end
   -- a second, cyan light row on the upper rim
   local light = { P("box", { min = { -0.12, 0.0, 12.35 }, max = { 0.12, 0.12, 12.6 }, color = GLOWC, emissive = 1 }) }

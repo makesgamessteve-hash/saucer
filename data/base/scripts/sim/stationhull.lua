@@ -198,6 +198,16 @@ end
 -- ---------------------------------------------------------------------------------------------------
 -- the hangar cell: the shell of dock.lua's boxes, skinned and dressed, in anchor meters
 -- ---------------------------------------------------------------------------------------------------
+-- add-station-settings: a crane hook keeps off the pad's marked square and the stairs' way to the back door
+-- (pad x - 30 .. pad x + 18): its cable used to hang right in front of the hull door, through the Villa's rim
+M.HOOK_CLEAR = 18 -- m off the pad's centre line (z) for a hook over that stretch
+function M.hook_clear(cx, tz, pad)
+  if cx < pad[1] - 30 or cx > pad[1] + 18 then return tz end
+  local dz = tz - pad[2]
+  if dz * dz >= M.HOOK_CLEAR * M.HOOK_CLEAR then return tz end
+  return pad[2] + (dz < 0 and -M.HOOK_CLEAR or M.HOOK_CLEAR)
+end
+
 local function bay_cell(c, bay_no)
   local T, P = c.T, c.pal
   local w = T.wall
@@ -276,6 +286,9 @@ local function bay_cell(c, bay_no)
   for _, cx in ipairs({ lo[1] + 14 + r:int(0, 5), hi[1] - 12 - r:int(0, 5) }) do
     d(cx - 1.2, hi[2] - 3.0, -(hw - 3.6), cx + 1.2, hi[2] - 1.5, hw - 3.6, { 0.85, 0.65, 0.15 })
     local tz = r:int(-hw // 2, hw // 2)
+    -- add-station-settings: a hook never hangs over the pad, where its cable would run through the docked Villa
+    -- (13 m rim) and stand in your way as you walk out; the same draws, the hook just slides along its crane
+    tz = M.hook_clear(cx, tz, pad)
     d(cx - 1.6, hi[2] - 4.2, tz - 1.6, cx + 1.6, hi[2] - 3.0, tz + 1.6, { 0.22, 0.22, 0.25 })
     d(cx - 0.12, hi[2] - 12, tz - 0.12, cx + 0.12, hi[2] - 4.2, tz + 0.12, { 0.1, 0.1, 0.1 })
     d(cx - 0.5, hi[2] - 13.2, tz - 0.5, cx + 0.5, hi[2] - 12, tz + 0.5, WARN, 0.4)
