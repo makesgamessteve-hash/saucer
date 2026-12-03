@@ -36,10 +36,10 @@ int sx_materials_mode_from_name(const char *name) {
 const char *sx_materials_mode_name(int mode) { return (mode >= 0 && mode <= 2) ? MODES[mode] : "?"; }
 
 int sx_material_kind_from_name(const char *name) {
-  static const char *kinds[] = {"plain", "metal", "crystal", "organic"};
+  static const char *kinds[] = {"plain", "metal", "crystal", "organic", "water"};
   int i;
   if (!name) return -1;
-  for (i = 0; i < 4; i++)
+  for (i = 0; i < 5; i++)
     if (strcmp(name, kinds[i]) == 0) return i;
   return -1;
 }
@@ -52,7 +52,7 @@ int sx_materials_pack(const sx_materials *ms, int mode, float out[SX_MAT_SLOTS *
     float *o = out + i * SX_MAT_VEC4 * 4;
     int kind = (mode == SX_MATERIALS_OFF || !ms->on || i == 0) ? SX_MAT_PLAIN : m->kind;
     float lite = mode == SX_MATERIALS_LITE ? 1.0f : 0.0f;
-    if (kind < 0 || kind > SX_MAT_ORGANIC) kind = SX_MAT_PLAIN;
+    if (kind < 0 || kind > SX_MAT_WATER) kind = SX_MAT_PLAIN;
     o[0] = (float)kind;
     for (k = 0; k < 3; k++) {
       o[8 + k] = m->ramp_lo[k];
@@ -72,9 +72,9 @@ int sx_materials_pack(const sx_materials *ms, int mode, float out[SX_MAT_SLOTS *
     o[11] = m->breath * (lite > 0.0f ? 0.5f : 1.0f);
     o[15] = m->pulse;
     o[19] = m->wrap;
-    o[20] = (kind == SX_MAT_CRYSTAL && lite == 0.0f) ? m->sparkle : 0.0f;
+    o[20] = ((kind == SX_MAT_CRYSTAL || kind == SX_MAT_WATER) && lite == 0.0f) ? m->sparkle : 0.0f;
     o[21] = kind == SX_MAT_METAL ? m->brushed : 0.0f;
-    o[22] = kind == SX_MAT_METAL ? m->ripple * (lite > 0.0f ? 0.5f : 1.0f) : 0.0f;
+    o[22] = (kind == SX_MAT_METAL || kind == SX_MAT_WATER) ? m->ripple * (lite > 0.0f ? 0.5f : 1.0f) : 0.0f;
   }
   return n;
 }

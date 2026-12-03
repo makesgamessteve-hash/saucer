@@ -480,7 +480,7 @@ function M.decor(v, A, o, d, state, only_deck)
 end
 
 M.TV_COLORS = { trader_wave = { 0.3, 0.8, 1.0 }, static_noir = { 0.75, 0.75, 0.8 }, sky_garden = { 0.5, 1.0, 0.5 } }
-function M.home_parts(v, A, o, d, tick)
+function M.home_parts(v, A, o, d, tick, state)
   local L = require("sim.layout").of(o)
   local n = 0
   local T = L.tv
@@ -542,7 +542,28 @@ function M.home_parts(v, A, o, d, tick)
                      tint = { 1, 0.8, 0.3, 0.35 + 0.15 * sm.sin(tick * 0.1) } })
     n = n + 1
   end
-  n = n + require("view.annex").membrane(v, A, o, function(lp) return at(d, lp) end, tick, d)
+  -- add-annex-rooms: stencil portal through the fold door when the camera can
+  -- see it; XR and the lite profile keep the membrane.
+  local cam
+  if state and v.player and state.players[v.player] then
+    local viewer = state.players[v.player]
+    local layout = require("sim.layout")
+    if layout.house(state, viewer) == o then
+      local body = layout.body(viewer)
+      if body and body.pos then
+        local eye = avatar.eye(layout.of(o), body)
+        cam = {
+          pos = at(d, eye),
+          yaw = (d.yaw or 0) + (body.yaw or 0),
+          pitch = body.pitch or 0,
+          fov = 75,
+          hull = eye,
+          hull_yaw = body.yaw or 0,
+        }
+      end
+    end
+  end
+  n = n + (require("view.annex").doorway(v, A, o, function(lp) return at(d, lp) end, tick, d, cam, state) or 0)
   return n
 end
 
@@ -869,7 +890,7 @@ function M.rooms(v, A, o, d, state, outside)
     if state then M.console(v, A, state, o, d) end
     if state and not outside and (amounts["3:Tractor room"] or 0) == 0 then M.beam_console(v, A, state, o, d) end
     if not outside and (amounts["2:Engine room"] or 0) == 0 then M.engine_parts(v, A, d, state and state.tick or 0) end
-    M.home_parts(v, A, o, d, state and state.tick or 0)
+    M.home_parts(v, A, o, d, state and state.tick or 0, state)
     if state and (amounts["1:Living room"] or 0) == 0 then M.decor(v, A, o, d, state, outside and 1 or nil) end
     if state then M.edit_ghost(v, A, o, d, state, L) end
   end

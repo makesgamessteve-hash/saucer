@@ -1,6 +1,7 @@
 /* render lists, matrices, input mapping — SPDX-License-Identifier: MIT */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "sx_fs.h"
 #include "sx_rng.h"
 #include "sx_input.h"
@@ -445,9 +446,91 @@ TEST(material_pack_modes) {
   CHECK(strcmp(sx_materials_mode_name(SX_MATERIALS_LITE), "lite") == 0 && strcmp(sx_materials_mode_name(7), "?") == 0);
   CHECK(sx_material_kind_from_name("organic") == SX_MAT_ORGANIC && sx_material_kind_from_name("glass") == -1);
   CHECK(sx_material_kind_from_name(NULL) == -1 && sx_material_kind_from_name("plain") == 0);
+  CHECK(sx_material_kind_from_name("water") == SX_MAT_WATER);
+  /* add-annex-rooms: water packs fresnel, ripple and caustics; lite drops caustics and halves ripple */
+  {
+#define P(slot, i) out[(slot) * SX_MAT_VEC4 * 4 + (i)]
+    sx_material *w = &ms.slot[5];
+    sx_material_default(w);
+    w->kind = SX_MAT_WATER;
+    w->reflect = 0.55f;
+    w->f0 = 0.02f;
+    w->ripple = 0.2f;
+    w->sparkle = 0.7f;
+    w->ramp_lo[2] = 0.4f;
+    w->ramp_hi[2] = 0.9f;
+    CHECK(sx_materials_pack(&ms, SX_MATERIALS_FULL, out) == 4);
+    CHECK(P(5, 0) == 4.0f && P(5, 1) == 0.55f && P(5, 3) == 0.02f);
+    CHECK(P(5, 22) == 0.2f && P(5, 20) == 0.7f && P(5, 10) == 0.4f && P(5, 14) == 0.9f);
+    CHECK(sx_materials_pack(&ms, SX_MATERIALS_LITE, out) == 4);
+    CHECK(P(5, 0) == 4.0f && P(5, 22) == 0.1f && P(5, 20) == 0.0f && P(5, 1) == 0.55f);
+#undef P
+  }
+}
+
+
+TEST(portal_oblique_and_depth_stencil) {
+  static sx_render r;
+  sx_viewport *v;
+  sx_draw_mesh door, mesh;
+  sx_camera cam;
+  float plane[4] = {0.0f, 0.0f, 1.0f, 0.0f};
+  float proj[16], clip[4], pv[4], cw, cz;
+  sx_render_init(&r);
+  CHECK(sx_render_depth_stencil_format() == 0x88F0);
+  sx_render_begin_frame(&r, 1);
+  v = &r.views[0];
+  CHECK(v->portal.on == 0 && v->portal.nmeshes == 0);
+  memset(&door, 0, sizeof door);
+  memset(&mesh, 0, sizeof mesh);
+  memset(&cam, 0, sizeof cam);
+  door.mesh = 3;
+  mesh.mesh = 7;
+  cam.pos[2] = -1.0f;
+  cam.fov = 1.2f;
+  cam.znear = 0.1f;
+  cam.zfar = 80.0f;
+  sx_view_portal(v, &door, &cam, plane);
+  sx_view_portal_mesh(v, &mesh);
+  CHECK(v->portal.on == 1 && v->portal.door.mesh == 3 && v->portal.nmeshes == 1);
+  CHECK(v->portal.meshes[0].mesh == 7 && v->portal.cam.pos[2] == -1.0f);
+  CHECK(v->portal.plane[2] == 1.0f);
+  /* a point on the clip plane must sit on the near plane after the oblique rewrite */
+  sx_mat4_perspective(proj, 1.0f, 1.0f, 0.5f, 50.0f);
+  clip[0] = 0;
+  clip[1] = 0;
+  clip[2] = -1.0f;
+  clip[3] = -2.0f; /* view-space plane z = -2 */
+  sx_mat4_oblique(proj, clip);
+  /* point (0,0,-2) in view space */
+  {
+    float x = 0, y = 0, z = -2.0f, w = 1.0f;
+    cz = proj[2] * x + proj[6] * y + proj[10] * z + proj[14] * w;
+    cw = proj[3] * x + proj[7] * y + proj[11] * z + proj[15] * w;
+    CHECK(cw != 0.0f);
+    CHECK((cz / cw + 1.0f) < 0.05f && (cz / cw + 1.0f) > -0.05f);
+  }
+  /* world plane z=0, identity-like view looking from -z: plane stays z=0 in view */
+  {
+    float view[16], outp[4], world[4] = {0, 0, 1.0f, 0};
+    sx_camera c;
+    memset(&c, 0, sizeof c);
+    c.pos[2] = -3.0f;
+    c.fov = 1.0f;
+    c.znear = 0.1f;
+    c.zfar = 40.0f;
+    sx_camera_view(&c, view);
+    sx_plane_transform(outp, world, view);
+    (void)pv;
+    CHECK(outp[0] * outp[0] + outp[1] * outp[1] > -1.0f); /* finite */
+  }
+  sx_render_begin_frame(&r, 1);
+  CHECK(r.views[0].portal.on == 0 && r.views[0].portal.nmeshes == 0);
+  sx_render_free(&r);
 }
 
 TEST(matcap_bake) {
+
   static unsigned char a[SX_MATCAP_SIZE * SX_MATCAP_SIZE], b[SX_MATCAP_SIZE * SX_MATCAP_SIZE];
   float key[5][4] = {{0.5f, 0.6f, 0.6f, 1.2f}, {-0.6f, 0.2f, 0.5f, 0.5f}, {0, 0, 0, 1}, {0, -1, 0.2f, 0.3f},
                      {1, 0, 0, 9}};

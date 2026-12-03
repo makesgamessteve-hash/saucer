@@ -30,6 +30,11 @@
   X(void, glBlendFunc, (GLenum s, GLenum d))                                                                           \
   X(void, glDepthMask, (GLboolean f))                                                                                  \
   X(void, glDepthFunc, (GLenum f))                                                                                     \
+  X(void, glColorMask, (GLboolean r, GLboolean g, GLboolean b, GLboolean a))                                            \
+  X(void, glStencilFunc, (GLenum func, GLint ref, GLuint mask))                                                         \
+  X(void, glStencilOp, (GLenum fail, GLenum zfail, GLenum zpass))                                                       \
+  X(void, glStencilMask, (GLuint mask))                                                                                \
+  X(void, glClearStencil, (GLint s))                                                                                   \
   X(void, glCullFace, (GLenum f))                                                                                      \
   X(void, glDrawElements, (GLenum m, GLsizei n, GLenum t, const void *p))                                              \
   X(void, glDrawArrays, (GLenum m, GLint f, GLsizei n))                                                                \
@@ -101,6 +106,11 @@ SX_GL_FUNCS(SX_GL_DECL)
 #define glBlendFunc p_glBlendFunc
 #define glDepthMask p_glDepthMask
 #define glDepthFunc p_glDepthFunc
+#define glColorMask p_glColorMask
+#define glStencilFunc p_glStencilFunc
+#define glStencilOp p_glStencilOp
+#define glStencilMask p_glStencilMask
+#define glClearStencil p_glClearStencil
 #define glCullFace p_glCullFace
 #define glDrawElements p_glDrawElements
 #define glDrawArrays p_glDrawArrays
@@ -167,6 +177,30 @@ SX_GL_FUNCS(SX_GL_DECL)
 #endif
 #ifndef GL_DEPTH_COMPONENT24
 #define GL_DEPTH_COMPONENT24 0x81A6
+#endif
+#ifndef GL_DEPTH24_STENCIL8
+#define GL_DEPTH24_STENCIL8 0x88F0
+#endif
+#ifndef GL_STENCIL_TEST
+#define GL_STENCIL_TEST 0x0B90
+#endif
+#ifndef GL_STENCIL_BUFFER_BIT
+#define GL_STENCIL_BUFFER_BIT 0x00000400
+#endif
+#ifndef GL_KEEP
+#define GL_KEEP 0x1E00
+#endif
+#ifndef GL_REPLACE
+#define GL_REPLACE 0x1E01
+#endif
+#ifndef GL_ALWAYS
+#define GL_ALWAYS 0x0207
+#endif
+#ifndef GL_EQUAL
+#define GL_EQUAL 0x0202
+#endif
+#ifndef GL_DEPTH_STENCIL_ATTACHMENT
+#define GL_DEPTH_STENCIL_ATTACHMENT 0x821A
 #endif
 #ifndef GL_TEXTURE_COMPARE_MODE
 #define GL_TEXTURE_COMPARE_MODE 0x884C
@@ -471,7 +505,7 @@ static const char *mesh_fs =
     "    // add-material-system 5.2: liquid metal ripples its normal; brushed metal stretches its highlight across\n"
     "    // the brushing (a tangent round world up)\n"
     "    vec3 rip = vec3(0.0);\n"
-    "    if (mk == 1 && m5.z > 0.0) {\n"
+    "    if ((mk == 1 || mk == 4) && m5.z > 0.0) {\n"
     "      rip = m5.z * vec3(sin(v_wpos.z * 1.3 + u_mtime * 2.1) + 0.5 * sin(v_wpos.y * 2.3 - u_mtime * 1.3), 0.0,\n"
     "                        cos(v_wpos.x * 1.1 - u_mtime * 1.7) + 0.5 * cos(v_wpos.y * 1.9 + u_mtime * 1.1));\n"
     "      n = normalize(n + rip);\n"
@@ -539,11 +573,22 @@ static const char *mesh_fs =
     "          float tw = max(0.0, sin(u_mtime * (2.0 + 3.0 * hsh) + hsh * 40.0));\n"
     "          lit += m4.rgb * (step(0.93, hsh) * tw * tw * m5.x * (0.4 + lv) * 2.0);\n"
     "        }\n"
-    "      } else {\n"
+    "      } else if (mk == 3) {\n"
     "        // organic: wrap light, the subsurface tint in the terminator and behind, wet sheen, vein pulse\n"
     "        float vein = 1.0 - smoothstep(0.0, 0.09, abs(sin(dot(v_wpos, vec3(0.21, 0.37, 0.27)) + 2.0 * sin(v_wpos.y * 0.11 + v_wpos.x * 0.07))));\n"
     "        float pulse = m3.w > 0.0 ? 0.5 + 0.5 * sin(6.2831853 * m3.w * u_mtime) : 0.0;\n"
     "        lit += (vec3(1.0) - exp(-m4.rgb * sacc * u_expo * 1.6)) + spec * 0.6 * m0.y + m4.rgb * (vein * m1.x * (m3.w > 0.0 ? 0.25 + pulse : 0.0) * 1.6);\n"
+    "      } else if (mk == 4) {\n"
+    "        // add-annex-rooms: water — fresnel tint, a scrolling ripple (already on n), procedural caustics\n"
+    "        float wfres = m0.w + (1.0 - m0.w) * pow(1.0 - max(dot(n, V), 0.0), 5.0);\n"
+    "        lit = mix(m2.rgb, m3.rgb, clamp(wfres, 0.0, 1.0));\n"
+    "        lit = vec3(1.0) - exp(-lit * acc * u_expo);\n"
+    "        lit += spec * 1.2;\n"
+    "        if (m5.x > 0.0) {\n"
+    "          float cau = 0.5 + 0.5 * sin(v_wpos.x * 3.1 + v_wpos.z * 2.7 + u_mtime * 1.6)\n"
+    "                            * sin(v_wpos.x * 1.7 - v_wpos.z * 2.2 + u_mtime * 1.1);\n"
+    "          lit += m3.rgb * (cau * m5.x * 0.45);\n"
+    "        }\n"
     "      }\n"
     "    }\n"
     "  }\n"
@@ -846,10 +891,11 @@ static void ensure_fbo(int w, int h) {
   tex_params(GL_NEAREST, GL_CLAMP_TO_EDGE);
   glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
   glBindRenderbuffer(GL_RENDERBUFFER, G.fbo_depth);
-  glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
+  /* add-annex-rooms: packed depth+stencil so a portal can stencil the bedroom door */
+  glRenderbufferStorage(GL_RENDERBUFFER, (GLenum)sx_render_depth_stencil_format(), w, h);
   glBindFramebuffer(GL_FRAMEBUFFER, G.fbo);
   glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, G.fbo_color, 0);
-  glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, G.fbo_depth);
+  glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, G.fbo_depth);
   if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) SX_ERROR("low-res framebuffer incomplete");
   G.fbo_w = w;
   G.fbo_h = h;
@@ -1361,6 +1407,94 @@ static void draw_ui(const sx_render *r, const sx_viewport *v) {
   }
 }
 
+
+/* add-annex-rooms: stencil the bedroom door, draw the Annex with an oblique near
+ * plane, restore. Lite/off and XR leave the portal empty (Lua draws the membrane). */
+static void draw_portal(const sx_render *r, const sx_viewport *v, int xr) {
+  frame_mats fm;
+  float clip[4];
+  int i, pass;
+  if (!v->portal.on || v->portal.nmeshes <= 0) return;
+  if (xr || r->settings.materials != SX_MATERIALS_FULL) return;
+  glEnable(GL_STENCIL_TEST);
+  glStencilMask(0xFF);
+  glClearStencil(0);
+  /* only clear stencil; colour already holds the villa, including the open doorway */
+  glClear(GL_STENCIL_BUFFER_BIT);
+  glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+  glDepthMask(GL_FALSE);
+  /* the door quad must write stencil even if it sits on or behind the jamb */
+  glDisable(GL_DEPTH_TEST);
+  glDisable(GL_CULL_FACE);
+  glStencilFunc(GL_ALWAYS, 1, 0xFF);
+  glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
+  sx_camera_view(&v->cam, fm.view);
+  if (v->cam.has_matrices) memcpy(fm.proj, v->cam.proj, sizeof fm.proj);
+  else sx_mat4_perspective(fm.proj, v->cam.fov, (float)v->w / (float)(v->h > 0 ? v->h : 1), v->cam.znear, v->cam.zfar);
+  sx_mat4_mul(fm.vp, fm.proj, fm.view);
+  fm.right[0] = fm.view[0]; fm.right[1] = fm.view[4]; fm.right[2] = fm.view[8];
+  fm.up[0] = fm.view[1];    fm.up[1] = fm.view[5];    fm.up[2] = fm.view[9];
+  glUseProgram(G.mesh.id);
+  set_common(v, r, xr);
+  set_lights(v);
+  set_materials(r, v);
+  if (v->portal.door.mesh > 0) draw_mesh(r, v, &fm, &v->portal.door);
+  glEnable(GL_DEPTH_TEST);
+  glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+  glDepthMask(GL_TRUE);
+  glStencilFunc(GL_EQUAL, 1, 0xFF);
+  glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+  /* colour is already the villa; only the door hole needs a fresh depth range.
+   * glClear(depth) is not stencil-tested, so it clears the whole view; that is
+   * fine because we redraw annex only where stencil==1 and then restore. */
+  glClear(GL_DEPTH_BUFFER_BIT);
+  sx_camera_view(&v->portal.cam, fm.view);
+  if (v->portal.cam.has_matrices) memcpy(fm.proj, v->portal.cam.proj, sizeof fm.proj);
+  else {
+    float zn = v->portal.cam.znear > 0.0f ? v->portal.cam.znear : 0.08f;
+    float zf = v->portal.cam.zfar > zn ? v->portal.cam.zfar : 80.0f;
+    float fov = v->portal.cam.fov > 0.0f ? v->portal.cam.fov : 1.2f;
+    sx_mat4_perspective(fm.proj, fov, (float)v->w / (float)(v->h > 0 ? v->h : 1), zn, zf);
+  }
+  sx_plane_transform(clip, v->portal.plane, fm.view);
+  sx_mat4_oblique(fm.proj, clip);
+  sx_mat4_mul(fm.vp, fm.proj, fm.view);
+  fm.right[0] = fm.view[0]; fm.right[1] = fm.view[4]; fm.right[2] = fm.view[8];
+  fm.up[0] = fm.view[1];    fm.up[1] = fm.view[5];    fm.up[2] = fm.view[9];
+  set_common(v, r, xr);
+  /* villa lights live in hull world space; the annex is a different origin, so
+   * reuse the simple directional+ambient path the in-annex view already uses. */
+  glUniform1i(G.mesh.mode, 0);
+  glUniform1i(G.mesh.nl, 0);
+  G.nview_lights = 0;
+  glUniform1f(G.mesh.ambient, 0.62f);
+  glUniform3f(G.mesh.light, 0.25f, 0.85f, 0.4f);
+  glUniform3f(G.mesh.fogcol, 0.55f, 0.72f, 0.9f);
+  glEnable(GL_DEPTH_TEST);
+  glDepthFunc(GL_LEQUAL);
+  glDisable(GL_BLEND);
+  for (pass = 0; pass < 4; pass++) {
+    if (pass == 0) glDepthMask(GL_FALSE);
+    if (pass == 1) glDepthMask(GL_TRUE);
+    if (pass == 2) continue;
+    if (pass == 3) {
+      glEnable(GL_BLEND);
+      glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+      glDepthMask(GL_FALSE);
+    }
+    for (i = 0; i < v->portal.nmeshes; i++) {
+      const sx_draw_mesh *d = &v->portal.meshes[i];
+      int want = (d->flags & SX_DRAW_SKY) ? 0 : ((d->flags & SX_DRAW_GHOST) || ((d->flags & SX_DRAW_PLANET) && d->planet[7] >= 1.5f)) ? 3 : 1;
+      if (want == pass) draw_mesh(r, v, &fm, d);
+    }
+  }
+  glDepthMask(GL_TRUE);
+  glDisable(GL_BLEND);
+  glDisable(GL_STENCIL_TEST);
+  glStencilMask(0xFF);
+  glDisable(GL_CULL_FACE);
+}
+
 static void draw_view(const sx_render *r, const sx_viewport *v, int fb_h, int xr, GLuint target) {
   frame_mats fm;
   int i, pass;
@@ -1373,7 +1507,7 @@ static void draw_view(const sx_render *r, const sx_viewport *v, int fb_h, int xr
   glScissor(v->x, gy, v->w, v->h);
   glEnable(GL_SCISSOR_TEST);
   glClearColor(v->clear_color[0], v->clear_color[1], v->clear_color[2], 1);
-  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
   sx_camera_view(&v->cam, fm.view);
   if (v->cam.has_matrices) memcpy(fm.proj, v->cam.proj, sizeof fm.proj);
   else sx_mat4_perspective(fm.proj, v->cam.fov, (float)v->w / (float)(v->h > 0 ? v->h : 1), v->cam.znear, v->cam.zfar);
@@ -1421,6 +1555,7 @@ static void draw_view(const sx_render *r, const sx_viewport *v, int fb_h, int xr
     }
   }
   glDepthMask(GL_TRUE);
+  draw_portal(r, v, xr);
   draw_ui(r, v);
   glDisable(GL_BLEND);
   glDisable(GL_SCISSOR_TEST);

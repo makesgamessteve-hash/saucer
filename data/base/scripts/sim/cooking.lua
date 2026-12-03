@@ -581,6 +581,52 @@ function M.collect_crock(state, p, id, ctx)
   return true
 end
 
+-- add-annex-rooms: each fitted larder adds pantry capacity. The cap is not
+-- enforced on stock() so existing pantries stay valid; tests and the larder
+-- Use path read it.
+M.BASE_CAP = 24
+M.LARDER_CAP = 16
+
+function M.capacity(host)
+  local n = 0
+  local ok, annex = pcall(require, "sim.annex")
+  if ok and annex.larder_count then n = annex.larder_count(host) end
+  return M.BASE_CAP + M.LARDER_CAP * n
+end
+
+function M.used(host)
+  local n = 0
+  local pan = pantry_of(host)
+  -- the original pantry plus pantry2 plated goods live in p.pantry
+  local raw = host and host.pantry
+  if raw then
+    for _, id in ipairs(saucer.util.sorted_keys(raw)) do n = n + (raw[id] or 0) end
+  end
+  return n
+end
+
+-- a house crock that does not need a placed furniture piece (the larder's bins)
+function M.start_larder(state, p, id, ferment_id, ctx)
+  local host = house_of(state, p)
+  if M.busy(host, id) then
+    say(ctx, state, p, "That crock is already working.", "denied")
+    return false, "busy"
+  end
+  local f = M.ferment(ferment_id)
+  if not f then return false, "no ferment" end
+  local take, missing = M.plan_take(pan_of(host), f.needs, f.any)
+  if not take then
+    say(ctx, state, p, "Missing " .. kitchen().name(missing) .. " for " .. f.name, "denied")
+    return false, missing
+  end
+  consume(host, take)
+  local g = M.ensure(host)
+  g.crocks = g.crocks or {}
+  g.crocks[id] = { ferment = ferment_id, start = clock.minutes(state), makes = f.makes, n = f.n or 1 }
+  say(ctx, state, p, f.name .. " is fermenting in the larder.")
+  return true
+end
+
 -- ---------- discovery ----------
 
 local function looted_site(p, idx)

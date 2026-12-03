@@ -10,4 +10,6 @@ return {
   calm   = { name = "Calm",     stats = { scan_cooldown = 0.75, jam_cooldown = 0.75 } },
   keen   = { name = "Keen",     stats = { scan_reveal = 1.5 } },
   steady = { name = "Steady",   stats = { hull_regen = 2.0 } },
+  -- add-annex-rooms: a modest lift after a swim, weaker than a meal
+  refreshed = { name = "Refreshed", stats = { charge_regen = 1.2 } },
 }

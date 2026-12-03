@@ -249,4 +249,56 @@ end
 -- eye position (hull-local)
 function M.eye(L, body) return { body.pos[1], body.pos[2] + L.eye, body.pos[3] } end
 
+-- add-annex-rooms: swim in a water volume. vol = { x0,y0,z0,x1,y1,z1, surface }
+-- Buoyancy lifts the body toward a float height unless the look is down (dive).
+-- Movement is slower. Nobody drowns. Returns whether the eyes are under the surface.
+M.SWIM_FACTOR = 0.45
+M.DIVE_PITCH = -0.45
+M.FLOAT_DEPTH = 0.35
+M.DIVE_SPEED = 1.4
+M.RISE_SPEED = 1.8
+
+function M.in_volume(vol, x, y, z)
+  return vol and x >= vol[1] and x <= vol[4] and y >= vol[2] and y <= vol[5] and z >= vol[3] and z <= vol[6]
+end
+
+function M.underwater(body, L, vol)
+  if not body or not vol then return false end
+  L = L or M.layout()
+  return (body.pos[2] + (L.eye or 1.62)) < (vol.surface or 0)
+end
+
+function M.swim(body, input, dt, vol, L)
+  L = L or M.layout()
+  if not vol then return false end
+  body.yaw = sm.wrap(body.yaw - (input.turn or 0) * L.turn * dt)
+  body.pitch = vec.clamp((body.pitch or 0) + (input.look or 0) * L.look * dt, -L.pitch_limit, L.pitch_limit)
+  local mx, mz = input.move_x or 0, input.move_z or 0
+  local heading = body.yaw + M.head_yaw(input.aim)
+  local f, r = vec.fwd(heading), vec.right(heading)
+  local speed = L.walk_speed * M.SWIM_FACTOR * (input.run and L.run_factor or 1)
+  local nx, nz = body.pos[1], body.pos[3]
+  if mx ~= 0 or mz ~= 0 then
+    nx = body.pos[1] + (f[1] * mz + r[1] * mx) * speed * dt
+    nz = body.pos[3] + (f[3] * mz + r[3] * mx) * speed * dt
+    nx = vec.clamp(nx, vol[1], vol[4])
+    nz = vec.clamp(nz, vol[3], vol[6])
+  end
+  local surface = vol.surface or 0
+  local float_y = surface - M.FLOAT_DEPTH
+  local y = body.pos[2]
+  if (body.pitch or 0) <= M.DIVE_PITCH then
+    y = y - M.DIVE_SPEED * dt
+  else
+    if y < float_y then y = y + M.RISE_SPEED * dt end
+    if y > float_y then y = float_y end
+  end
+  local floor = vol[2] + 0.2
+  local ceil = math.min(vol[5], float_y)
+  if y < floor then y = floor end
+  if y > ceil then y = ceil end
+  body.pos = { nx, y, nz }
+  return M.underwater(body, L, vol)
+end
+
 return M

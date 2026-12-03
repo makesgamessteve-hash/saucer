@@ -1385,7 +1385,7 @@ static int l_v_materials(lua_State *L) {
         lua_getfield(L, e, "kind");
         m->kind = lua_isstring(L, -1) ? sx_material_kind_from_name(lua_tostring(L, -1)) : SX_MAT_PLAIN;
         lua_pop(L, 1);
-        if (m->kind < 0) return luaL_error(L, "materials: kind must be plain, metal, crystal or organic");
+        if (m->kind < 0) return luaL_error(L, "materials: kind must be plain, metal, crystal, organic or water");
         m->reflect = field_num(L, e, "reflect", m->reflect);
         m->spec = field_num(L, e, "spec", m->spec);
         m->f0 = field_num(L, e, "f0", m->f0);
@@ -1661,6 +1661,94 @@ static int l_v_mesh(lua_State *L) {
   else
     sx_mat4_model(d.model, pos, o ? field_num(L, o, "yaw", 0) : 0.0f, sc);
   sx_view_mesh(v, &d);
+  return 0;
+}
+
+/* fill a draw mesh from the same table l_v_mesh accepts; idx is the table. */
+static void fill_draw_mesh(lua_State *L, int o, int mesh, sx_draw_mesh *d) {
+  float pos[3] = {0, 0, 0}, sc[3] = {1, 1, 1};
+  memset(d, 0, sizeof *d);
+  d->mesh = mesh;
+  read_tint(L, o, d->tint);
+  if (o) {
+    field_vec(L, o, "pos", pos, 3);
+    lua_getfield(L, o, "scale");
+    if (lua_isnumber(L, -1)) sc[0] = sc[1] = sc[2] = (float)lua_tonumber(L, -1);
+    lua_pop(L, 1);
+    field_vec(L, o, "scale", sc, 3);
+    d->tex = (int)field_num(L, o, "tex", 0);
+    d->palette = (int)field_num(L, o, "palette", 0);
+    lua_getfield(L, o, "sky");
+    if (lua_toboolean(L, -1)) d->flags |= SX_DRAW_SKY | SX_DRAW_UNLIT | SX_DRAW_NOFOG;
+    lua_getfield(L, o, "ghost");
+    if (lua_toboolean(L, -1)) d->flags |= SX_DRAW_GHOST;
+    lua_getfield(L, o, "unlit");
+    if (lua_toboolean(L, -1)) d->flags |= SX_DRAW_UNLIT;
+    lua_getfield(L, o, "noshadow");
+    if (lua_toboolean(L, -1)) d->flags |= SX_DRAW_NOSHADOW;
+    lua_pop(L, 4);
+    d->owner = (int)field_num(L, o, "owner", 0);
+  }
+  if (o && (field_num(L, o, "pitch", 0) != 0.0f || field_num(L, o, "roll", 0) != 0.0f))
+    sx_mat4_model_ypr(d->model, pos, field_num(L, o, "yaw", 0), field_num(L, o, "pitch", 0), field_num(L, o, "roll", 0), sc);
+  else
+    sx_mat4_model(d->model, pos, o ? field_num(L, o, "yaw", 0) : 0.0f, sc);
+}
+
+/* add-annex-rooms: view:portal{ door={mesh,pos,yaw,scale,...}, camera={pos,yaw,pitch,fov,near,far}, plane={nx,ny,nz,w} }
+ * Then view:portal_mesh(...) submits annex draws that only appear in the stencilled door. */
+static int l_v_portal(lua_State *L) {
+  sx_viewport *v = check_view(L);
+  sx_draw_mesh door;
+  sx_camera cam;
+  float plane[4] = {0, 0, 1, 0};
+  luaL_checktype(L, 2, LUA_TTABLE);
+  memset(&door, 0, sizeof door);
+  memset(&cam, 0, sizeof cam);
+  cam.fov = 1.2f;
+  cam.znear = 0.08f;
+  cam.zfar = 80.0f;
+  lua_getfield(L, 2, "door");
+  if (lua_istable(L, -1)) {
+    int d = lua_gettop(L);
+    int mesh = (int)field_num(L, d, "mesh", 0);
+    fill_draw_mesh(L, d, mesh, &door);
+  }
+  lua_pop(L, 1);
+  lua_getfield(L, 2, "camera");
+  if (lua_istable(L, -1)) {
+    int c = lua_gettop(L);
+    field_vec(L, c, "pos", cam.pos, 3);
+    cam.yaw = field_num(L, c, "yaw", 0);
+    cam.pitch = field_num(L, c, "pitch", 0);
+    cam.roll = field_num(L, c, "roll", 0);
+    /* fov is given in degrees, same as view:camera */
+    cam.fov = field_num(L, c, "fov", cam.fov * (float)(180.0 / SX_PI)) * (float)(SX_PI / 180.0);
+    cam.znear = field_num(L, c, "near", cam.znear);
+    cam.zfar = field_num(L, c, "far", cam.zfar);
+  }
+  lua_pop(L, 1);
+  lua_getfield(L, 2, "plane");
+  if (lua_istable(L, -1)) {
+    int i;
+    for (i = 0; i < 4; i++) {
+      lua_rawgeti(L, -1, i + 1);
+      if (lua_isnumber(L, -1)) plane[i] = (float)lua_tonumber(L, -1);
+      lua_pop(L, 1);
+    }
+  }
+  lua_pop(L, 1);
+  sx_view_portal(v, &door, &cam, plane);
+  lua_pushinteger(L, 1);
+  return 1;
+}
+
+static int l_v_portal_mesh(lua_State *L) {
+  sx_viewport *v = check_view(L);
+  sx_draw_mesh d;
+  int o = lua_istable(L, 3) ? 3 : 0;
+  fill_draw_mesh(L, o, (int)luaL_checkinteger(L, 2), &d);
+  sx_view_portal_mesh(v, &d);
   return 0;
 }
 
@@ -2767,6 +2855,7 @@ int sx_script_open(sx_engine *e) {
     static const luaL_Reg grid_m[] = {{"place", l_grid_place}, {"free", l_grid_free}, {"get", l_grid_get}, {NULL, NULL}};
     static const luaL_Reg view_m[] = {{"camera", l_v_camera}, {"fog", l_v_fog}, {"light", l_v_light}, {"lighting", l_v_lighting},     {"mesh", l_v_mesh},
                                       {"materials", l_v_materials},
+                                      {"portal", l_v_portal}, {"portal_mesh", l_v_portal_mesh},
                                       {"billboard", l_v_billboard}, {"rect", l_v_rect}, {"text", l_v_text},
                                       {"image", l_v_image},   {"vignette", l_v_vignette}, {NULL, NULL}};
     static const luaL_Reg cmd_m[] = {{"held", l_cmd_held}, {"pressed", l_cmd_pressed}, {"axis", l_cmd_axis}, {NULL, NULL}};
