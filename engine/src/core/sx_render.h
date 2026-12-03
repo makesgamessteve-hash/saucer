@@ -86,6 +86,18 @@ typedef struct sx_draw_ui {
   char text[96];
 } sx_draw_ui;
 
+/* add-annex-rooms: a stencil portal. Lua fills door, camera, plane and the annex meshes;
+ * the GL backend stencils the door, draws those meshes with an oblique near plane, and
+ * restores. XR and the lite materials profile leave this empty and keep the membrane. */
+typedef struct sx_portal {
+  int on;
+  sx_draw_mesh door;
+  sx_camera cam;
+  float plane[4]; /* world (or annex) plane nx,ny,nz,w with ax+by+cz+w=0 */
+  sx_draw_mesh *meshes;
+  int nmeshes, cap_meshes;
+} sx_portal;
+
 typedef struct sx_viewport {
   int x, y, w, h; /* in low-res target pixels */
   int player;
@@ -101,6 +113,7 @@ typedef struct sx_viewport {
   int nbills, cap_bills;
   sx_draw_ui *ui;
   int nui, cap_ui;
+  sx_portal portal; /* add-annex-rooms */
 } sx_viewport;
 
 typedef struct sx_render_settings {
@@ -159,6 +172,9 @@ void sx_render_begin_frame(sx_render *r, int nviews);
 void sx_view_mesh(sx_viewport *v, const sx_draw_mesh *d);
 void sx_view_billboard(sx_viewport *v, const sx_draw_billboard *b);
 void sx_view_ui(sx_viewport *v, const sx_draw_ui *u);
+/* add-annex-rooms: record a portal request and push a mesh drawn only in the stencilled door. */
+void sx_view_portal(sx_viewport *v, const sx_draw_mesh *door, const sx_camera *cam, const float plane[4]);
+void sx_view_portal_mesh(sx_viewport *v, const sx_draw_mesh *d);
 /* add-realistic-lighting: pick every view's lights for its camera (after the views were filled) */
 void sx_render_select_lights(sx_render *r);
 
@@ -166,6 +182,13 @@ void sx_render_select_lights(sx_render *r);
 void sx_mat4_identity(float m[16]);
 void sx_mat4_mul(float out[16], const float a[16], const float b[16]);
 void sx_mat4_perspective(float m[16], float fovy, float aspect, float zn, float zf);
+/* add-annex-rooms: replace the projection's near plane with clip (view space, ax+by+cz+w=0).
+ * Points with clip·x >= 0 stay visible. Used so a portal does not show annex geometry in front of the door. */
+void sx_mat4_oblique(float proj[16], const float clip_view[4]);
+/* Transform a world plane by the inverse-transpose of `mat` (column-major, typically a view matrix). */
+void sx_plane_transform(float out[4], const float plane[4], const float mat[16]);
+/* The packed depth+stencil format the low-res target uses (GL_DEPTH24_STENCIL8). */
+int sx_render_depth_stencil_format(void);
 void sx_mat4_model(float m[16], const float pos[3], float yaw, const float scale[3]);
 /* Ry(yaw) * Rx(pitch) * Rz(roll) * S: pitch > 0 tips the nose (+z) up, roll > 0 dips the right side (-x). */
 void sx_mat4_model_ypr(float m[16], const float pos[3], float yaw, float pitch, float roll, const float scale[3]);

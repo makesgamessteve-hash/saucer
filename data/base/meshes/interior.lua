@@ -534,14 +534,46 @@ local function lower_wall(out, L)
   local T = L.hatch_door
   local w = 2 * R * sm.sin(sm.pi / 24) * 1.02
   local h = d2.ceiling - d2.floor
+  -- add-annex-rooms: leave a hole in the panel the fold door sits on
+  local annex_k
+  if L.annex_door and L.annex_door.at then
+    local ad = sm.atan2(L.annex_door.at[1], L.annex_door.at[3])
+    annex_k = math.floor((ad / sm.tau) * 24 + 0.5) % 24
+  end
   for k = 0, 23 do
     local a = sm.tau * k / 24
-    if not (T and k == 12) then
+    if not (T and k == 12) and k ~= annex_k then
       local px, pz = sm.sin(a) * (R - 0.8), sm.cos(a) * (R - 0.8)
       out[#out + 1] = P("box", { min = { -w / 2, 0, -0.1 }, max = { w / 2, h, 0.1 },
                                  color = wall_col(L, 2, px, pz, { 0.78, 0.76, 0.70 }),
                                  pos = { sm.sin(a) * R, d2.floor, sm.cos(a) * R }, yaw = a })
     end
+  end
+  if annex_k then
+    local a = sm.tau * annex_k / 24
+    local px, pz = sm.sin(a) * (R - 0.8), sm.cos(a) * (R - 0.8)
+    local col = wall_col(L, 2, px, pz, { 0.78, 0.76, 0.70 })
+    local pos = { sm.sin(a) * R, d2.floor, sm.cos(a) * R }
+    local ad = sm.atan2(L.annex_door.at[1], L.annex_door.at[3])
+    local off = (ad - a) * R
+    local gap, door_h = 0.48, 2.25
+    local x0, x1 = off - gap, off + gap
+    -- wall remainders either side of the opening, and a lintel
+    if x0 > -w / 2 + 0.02 then
+      out[#out + 1] = P("box", { min = { -w / 2, 0, -0.1 }, max = { x0, h, 0.1 }, color = col, pos = pos, yaw = a })
+    end
+    if x1 < w / 2 - 0.02 then
+      out[#out + 1] = P("box", { min = { x1, 0, -0.1 }, max = { w / 2, h, 0.1 }, color = col, pos = pos, yaw = a })
+    end
+    out[#out + 1] = P("box", { min = { x0, door_h, -0.1 }, max = { x1, h, 0.1 }, color = col, pos = pos, yaw = a })
+    -- fold-blue jambs and lintel
+    local trim = { 0.35, 0.72, 1.0 }
+    out[#out + 1] = P("box", { min = { x0 - 0.07, 0, -0.16 }, max = { x0 + 0.04, door_h + 0.07, 0.16 },
+                               color = trim, pos = pos, yaw = a, emissive = 0.45 })
+    out[#out + 1] = P("box", { min = { x1 - 0.04, 0, -0.16 }, max = { x1 + 0.07, door_h + 0.07, 0.16 },
+                               color = trim, pos = pos, yaw = a, emissive = 0.45 })
+    out[#out + 1] = P("box", { min = { x0 - 0.07, door_h, -0.16 }, max = { x1 + 0.07, door_h + 0.08, 0.16 },
+                               color = trim, pos = pos, yaw = a, emissive = 0.45 })
   end
   if T then
     local W, H = T.width, T.height

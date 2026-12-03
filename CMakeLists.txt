@@ -190,6 +190,15 @@ if(SAUCER_BUILD_TESTS)
   add_test(NAME game_annex_guest COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-annex-guest --quiet
            --seed 42 --local-players 2 --viewports 2 --script tests/game/annex_guest.lua
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  # add-annex-rooms: pool, swim, Refreshed, observatory (VERSION stays 26)
+  add_test(NAME game_annex_rooms COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-annex-rooms --quiet
+           --seed 42 --script tests/game/annex_rooms.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_annex_rooms_restore_every_tick COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR}
+           --user-dir ${USERDIR}-annex-rooms-ret --quiet --seed 42 --script tests/game/annex_rooms.lua --restore-every-tick
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_annex_rooms_guest COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-annex-rooms-guest --quiet
+           --seed 42 --local-players 2 --viewports 2 --script tests/game/annex_rooms_guest.lua
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # add-decor-sources: relic decor, a planet souvenir, guest placement (VERSION stays 25)
   add_test(NAME game_decorgen COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-decorgen --quiet
            --seed 42 --script tests/game/decorgen.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})

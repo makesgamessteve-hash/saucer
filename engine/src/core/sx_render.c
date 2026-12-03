@@ -57,6 +57,7 @@ static void view_free(sx_viewport *v) {
   free(v->meshes);
   free(v->bills);
   free(v->ui);
+  free(v->portal.meshes);
 }
 
 void sx_render_free(sx_render *r) {
@@ -252,6 +253,11 @@ void sx_render_begin_frame(sx_render *r, int nviews) {
     v->h = rects[i][3];
     v->player = i + 1;
     v->nmeshes = v->nbills = v->nui = 0;
+    v->portal.on = 0;
+    v->portal.nmeshes = 0;
+    memset(&v->portal.door, 0, sizeof v->portal.door);
+    memset(&v->portal.cam, 0, sizeof v->portal.cam);
+    v->portal.plane[0] = v->portal.plane[1] = v->portal.plane[2] = v->portal.plane[3] = 0;
     sx_materials_reset(&v->materials);
     memset(&v->cam, 0, sizeof v->cam);
     v->cam.fov = 1.2f;
@@ -300,6 +306,86 @@ void sx_view_billboard(sx_viewport *v, const sx_draw_billboard *b) {
   PUSH(v->bills, v->nbills, v->cap_bills, sx_draw_billboard, b);
 }
 void sx_view_ui(sx_viewport *v, const sx_draw_ui *u) { PUSH(v->ui, v->nui, v->cap_ui, sx_draw_ui, u); }
+
+void sx_view_portal(sx_viewport *v, const sx_draw_mesh *door, const sx_camera *cam, const float plane[4]) {
+  if (!v) return;
+  v->portal.on = 1;
+  if (door) v->portal.door = *door;
+  if (cam) v->portal.cam = *cam;
+  if (plane) {
+    v->portal.plane[0] = plane[0];
+    v->portal.plane[1] = plane[1];
+    v->portal.plane[2] = plane[2];
+    v->portal.plane[3] = plane[3];
+  }
+}
+
+void sx_view_portal_mesh(sx_viewport *v, const sx_draw_mesh *d) {
+  if (!v || !d) return;
+  PUSH(v->portal.meshes, v->portal.nmeshes, v->portal.cap_meshes, sx_draw_mesh, d);
+}
+
+/* add-annex-rooms: the low-res FBO uses a packed 24-bit depth + 8-bit stencil attachment. */
+int sx_render_depth_stencil_format(void) { return 0x88F0; } /* GL_DEPTH24_STENCIL8 */
+
+/* Inverse of a rigid view matrix (rotation + translation, last row 0 0 0 1). */
+static void mat4_rigid_inv(float out[16], const float m[16]) {
+  out[0] = m[0]; out[1] = m[4]; out[2] = m[8];  out[3] = 0;
+  out[4] = m[1]; out[5] = m[5]; out[6] = m[9];  out[7] = 0;
+  out[8] = m[2]; out[9] = m[6]; out[10] = m[10]; out[11] = 0;
+  out[12] = -(out[0] * m[12] + out[4] * m[13] + out[8] * m[14]);
+  out[13] = -(out[1] * m[12] + out[5] * m[13] + out[9] * m[14]);
+  out[14] = -(out[2] * m[12] + out[6] * m[13] + out[10] * m[14]);
+  out[15] = 1.0f;
+}
+
+void sx_plane_transform(float out[4], const float plane[4], const float mat[16]) {
+  /* plane_out^T = plane^T * inverse(mat), i.e. plane transformed by inverse-transpose. */
+  float inv[16];
+  mat4_rigid_inv(inv, mat);
+  out[0] = plane[0] * inv[0] + plane[1] * inv[1] + plane[2] * inv[2]  + plane[3] * inv[3];
+  out[1] = plane[0] * inv[4] + plane[1] * inv[5] + plane[2] * inv[6]  + plane[3] * inv[7];
+  out[2] = plane[0] * inv[8] + plane[1] * inv[9] + plane[2] * inv[10] + plane[3] * inv[11];
+  out[3] = plane[0] * inv[12] + plane[1] * inv[13] + plane[2] * inv[14] + plane[3] * inv[15];
+}
+
+void sx_mat4_oblique(float proj[16], const float clip_view[4]) {
+  /* Lengyel: clip is in view space. q is the clip-space corner opposite the near plane,
+   * brought back to view space through the inverse projection, then the third row of
+   * `proj` is rewritten so that plane becomes the near plane. */
+  float q[4], c[4], inv[16], dot, scale;
+  int i;
+  if (!proj || !clip_view) return;
+  /* Inverse of a standard GL perspective (the only form sx_mat4_perspective writes). */
+  memset(inv, 0, sizeof inv);
+  if (proj[0] == 0.0f || proj[5] == 0.0f || proj[11] == 0.0f) return;
+  inv[0] = 1.0f / proj[0];
+  inv[5] = 1.0f / proj[5];
+  inv[11] = 1.0f / proj[14];
+  inv[14] = 1.0f / proj[11];
+  inv[15] = -proj[10] / (proj[11] * proj[14]);
+  q[0] = (clip_view[0] >= 0.0f ? 1.0f : -1.0f);
+  q[1] = (clip_view[1] >= 0.0f ? 1.0f : -1.0f);
+  q[2] = 1.0f;
+  q[3] = 1.0f;
+  /* q_view = inverse(proj) * q_clip */
+  {
+    float v0 = inv[0] * q[0] + inv[4] * q[1] + inv[8] * q[2] + inv[12] * q[3];
+    float v1 = inv[1] * q[0] + inv[5] * q[1] + inv[9] * q[2] + inv[13] * q[3];
+    float v2 = inv[2] * q[0] + inv[6] * q[1] + inv[10] * q[2] + inv[14] * q[3];
+    float v3 = inv[3] * q[0] + inv[7] * q[1] + inv[11] * q[2] + inv[15] * q[3];
+    q[0] = v0; q[1] = v1; q[2] = v2; q[3] = v3;
+  }
+  dot = clip_view[0] * q[0] + clip_view[1] * q[1] + clip_view[2] * q[2] + clip_view[3] * q[3];
+  if (dot > -1e-8f && dot < 1e-8f) return;
+  scale = 2.0f / dot;
+  for (i = 0; i < 4; i++) c[i] = clip_view[i] * scale;
+  /* third row (indices 2,6,10,14) = c - fourth row */
+  proj[2]  = c[0] - proj[3];
+  proj[6]  = c[1] - proj[7];
+  proj[10] = c[2] - proj[11];
+  proj[14] = c[3] - proj[15];
+}
 
 void sx_mat4_identity(float m[16]) {
   memset(m, 0, sizeof(float) * 16);

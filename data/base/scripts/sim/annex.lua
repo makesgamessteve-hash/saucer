@@ -115,19 +115,182 @@ function M.bays(p)
   return out
 end
 
+-- corridor-axis gap between adjacent same-side rooms. Each bay owns z inside
+-- its segment, never below 0.2, never past the held corridor, and never into
+-- a neighbor's span. size[1] (away from the corridor) is kept as planned;
+-- size[2] is clamped to this span so meshes cannot stack.
+M.ROOM_GAP = 0.3
+M.ROOM_Z0 = 0.2
+
+-- z range a bay may occupy, whether or not a room is fitted yet
+function M.bay_span(host, side, seg)
+  local nseg = M.segments(host)
+  if not side or not seg or seg < 1 or seg > nseg then return nil end
+  local half = M.ROOM_GAP / 2
+  local z_lo = (seg - 1) * M.SEG + ((seg == 1) and M.ROOM_Z0 or half)
+  local z_hi = seg * M.SEG - half
+  local endz = nseg * M.SEG
+  if z_hi > endz then z_hi = endz end
+  if z_lo >= z_hi then return nil end
+  return z_lo, z_hi
+end
+
 -- the interior box of a fitted bay, in annex metres. nil when the bay is empty
--- or the segment is not held open.
+-- or the segment is not held open. Corridor-axis depth is clamped to bay_span.
 function M.room_box(p, bay)
   local id = M.room_of(p, bay)
   local room = id and M.room(id)
   local side, seg = M.parse_bay(bay)
   if not room or not side or not seg or seg > M.segments(p) or seg < 1 then return nil end
   local w, d = room.size[1], room.size[2]
+  local z_lo, z_hi = M.bay_span(p, side, seg)
+  if not z_lo then return nil end
   local zc = (seg - 1) * M.SEG + M.SEG / 2
   local x0, x1
   if side == "L" then x0, x1 = -M.HALF - w, -M.HALF
   else x0, x1 = M.HALF, M.HALF + w end
-  return { x0, zc - d / 2, x1, zc + d / 2 }, room
+  local z0, z1 = zc - d / 2, zc + d / 2
+  if z0 < z_lo then z0 = z_lo end
+  if z1 > z_hi then z1 = z_hi end
+  return { x0, z0, x1, z1 }, room
+end
+
+-- add-annex-rooms: water sits inside the pool box, inset from the walkway.
+M.WALK = 1.1
+M.WATER_FLOOR = -2.8
+M.WATER_SURFACE = 0
+M.REFRESH_TICKS = 180
+M.REFRESH_MINUTES = 8
+
+function M.water_volume(host, bay)
+  if M.room_of(host, bay) ~= "pool" then return nil end
+  local box = M.room_box(host, bay)
+  if not box then return nil end
+  local w = M.WALK
+  return {
+    box[1] + w, M.WATER_FLOOR, box[2] + w,
+    box[3] - w, M.WATER_SURFACE + 0.4, box[4] - w,
+    surface = M.WATER_SURFACE,
+  }
+end
+
+function M.water_at(host, x, z)
+  local keys = {}
+  local prog = M.progress(host)
+  for bay, id in pairs(prog.rooms or {}) do
+    if id == "pool" then keys[#keys + 1] = bay end
+  end
+  table.sort(keys)
+  for _, bay in ipairs(keys) do
+    local vol = M.water_volume(host, bay)
+    if vol and x >= vol[1] and x <= vol[4] and z >= vol[3] and z <= vol[6] then
+      return vol, bay
+    end
+  end
+  return nil
+end
+
+function M.larder_count(host)
+  local n = 0
+  local prog = M.progress(host)
+  for _, id in pairs(prog.rooms or {}) do
+    if id == "larder" then n = n + 1 end
+  end
+  return n
+end
+
+function M.underwater(state, p)
+  local run = p and p.annex_run
+  if not run or not run.body then return false end
+  local host = M.host_of(state, p)
+  local vol = M.water_at(host, run.body.pos[1], run.body.pos[3])
+  if not vol then return false end
+  return require("sim.avatar").underwater(run.body, require("sim.avatar").layout(), vol)
+end
+
+-- six fish, view-only, deterministic from the tick and the bay name
+function M.fish(host, bay, tick)
+  local box = M.room_box(host, bay)
+  if not box then return {} end
+  local cx, cz = (box[1] + box[3]) / 2, (box[2] + box[4]) / 2
+  local side = select(1, M.parse_bay(bay))
+  -- swim inside the two far-wall tanks (see meshes/annex.lua aquarium)
+  -- tanks: local x = hw-2.6..hw-0.3, z = -hd*0.7..hd*0.15 and hd*0.22..hd*0.7
+  local far = (side == "L") and (box[1] + 1.45) or (box[3] - 1.45)
+  local sx = 0.55
+  local hd = (box[4] - box[2]) / 2
+  local zc1, zc2 = cz - hd * 0.275, cz + hd * 0.46
+  local sz = hd * 0.18
+  local out = {}
+  local t = tick or 0
+  local seed = 0
+  for i = 1, #bay do seed = seed + bay:byte(i) end
+  for i = 1, 8 do
+    local a = t * (0.03 + i * 0.007) + seed * 0.2 + i * 1.7
+    local zc = (i <= 4) and zc1 or zc2
+    out[i] = {
+      x = far + sx * saucer.math.sin(a),
+      y = 0.7 + 0.55 * (0.5 + 0.5 * saucer.math.sin(a * 1.4 + i)),
+      z = zc + sz * saucer.math.cos(a * 0.85 + i * 0.5),
+      kind = (i % 3 == 0) and "alien" or ((i % 2 == 0) and "gold" or "fish"),
+    }
+  end
+  return out
+end
+
+function M.scan_lead(state, actor, ctx)
+  if not state or not actor then return false, "no" end
+  local sid = state.sector_id or 1
+  actor.obs_scan = actor.obs_scan or {}
+  if actor.obs_scan[sid] then
+    say(ctx, state, actor, "You already marked a lead from this sector's sky.", "denied")
+    return false, "done"
+  end
+  local sites = state.sector and state.sector.sites or {}
+  actor.leads = actor.leads or {}
+  local pick
+  for i = 1, #sites do
+    local s = sites[i]
+    if s and (s.relic or s.city or s.planet or s.land) and not actor.leads[tostring(i)] then
+      pick = i
+      break
+    end
+  end
+  if not pick then
+    -- fall back to the first site even if already led, still only once
+    if #sites == 0 then
+      say(ctx, state, actor, "The sky is quiet in this sector.")
+      return false, "empty"
+    end
+    pick = 1
+  end
+  actor.leads[tostring(pick)] = true
+  actor.obs_scan[sid] = pick
+  say(ctx, state, actor, string.format("A lead: something in this sector at site %d. It is marked on your radar.", pick), "scan")
+  return true, pick
+end
+
+function M.use_larder(state, p, ctx)
+  local host = M.host_of(state, p)
+  local cooking = require("sim.cooking")
+  local bay = p.annex_run and p.annex_run.room
+  local id = "annex:" .. (bay or "larder")
+  if cooking.crock_ready(state, host, id) then
+    return cooking.collect_crock(state, p, id, ctx)
+  end
+  if cooking.busy(host, id) then
+    say(ctx, state, p, "A crock is still working in the cellar.")
+    return true
+  end
+  -- start the first ferment the pantry can feed
+  local started, why
+  for _, f in ipairs(cooking.ferments()) do
+    started, why = cooking.start_larder(state, p, id, f.id, ctx)
+    if started then return true end
+    if why == "busy" then return false, why end
+  end
+  say(ctx, state, p, string.format("The cellar holds more (pantry capacity %d). Nothing is ready to ferment.", cooking.capacity(host)))
+  return true
 end
 
 -- greenhouse bays, as rooms the garden light rule already understands (deck 0).
@@ -378,10 +541,6 @@ function M.fit(state, actor, bay, id, ctx)
     say(ctx, state, actor, "That bay isn't there.", "denied")
     return false, "bay"
   end
-  if id == "pool" then
-    say(ctx, state, actor, "The pool takes two anchors, and the bay for it is not ready yet.", "denied")
-    return false, "later"
-  end
   local room = M.room(id)
   if not room then
     say(ctx, state, actor, "That room isn't one the Annex knows.", "denied")
@@ -533,6 +692,25 @@ function M.use_room(state, p, ctx)
     end
     return false
   end
+  if id == "pool" then
+    say(ctx, state, p, "The water is calm. Float, or look down to dive. No one drowns here.")
+    return true
+  end
+  if id == "aquarium" then
+    local n = #M.fish(host, bay, state.tick)
+    say(ctx, state, p, "Fish and alien swimmers drift through the tanks (" .. n .. ").")
+    return true
+  end
+  if id == "observatory" then
+    return M.scan_lead(state, p, ctx)
+  end
+  if id == "larder" then
+    return M.use_larder(state, p, ctx)
+  end
+  if id == "sauna" then
+    say(ctx, state, p, "The steam eases the journey.")
+    return true
+  end
   return false
 end
 
@@ -569,6 +747,48 @@ local function walk(state, p, cmd, dt, ctx)
   local avatar = require("sim.avatar")
   local L = avatar.layout()
   local body = run.body
+  local vol = M.water_at(host, body.pos[1], body.pos[3])
+  if vol and (body.pos[2] < 0.15 or M.water_at(host, body.pos[1], body.pos[3])) then
+    -- already in the pool, or stepping onto the water from the walkway
+    if body.pos[2] >= 0.15 and not (body.pos[2] < vol.surface + 0.2) then
+      -- on the walkway around the water; fall through to ordinary walking
+    else
+      local input = {
+        move_x = cmd:axis("move_x"), move_z = cmd:axis("move_z"),
+        turn = 0, look = cmd:axis("look"), run = cmd:held("boost"),
+      }
+      -- annex turning uses comfort.yaw, same as walking
+      body.yaw = comfort.yaw(body.yaw, cmd, L.turn, dt)
+      input.turn = 0
+      avatar.swim(body, input, dt, vol, L)
+      -- swim already applied look; re-apply comfort? swim set pitch from look. OK.
+      run.swim_ticks = (run.swim_ticks or 0) + 1
+      run.swam = true
+      if body.pos[3] < 0.2 and math.abs(body.pos[1]) < M.HALF then
+        M.exit(state, p, ctx)
+        return
+      end
+      local still = M.water_at(host, body.pos[1], body.pos[3])
+      if not still then
+        body.pos[2] = 0
+        if run.swam and (run.swim_ticks or 0) >= M.REFRESH_TICKS then
+          require("sim.buffs").give(state, p, "refreshed", M.REFRESH_MINUTES)
+          say(ctx, state, p, "You feel refreshed.")
+        end
+        run.swim_ticks, run.swam = 0, nil
+      end
+      local _, where = M.allowed(host, body.pos[1], body.pos[3])
+      run.room = (where and where ~= "hall") and where or nil
+      return
+    end
+  elseif run.swam then
+    body.pos[2] = 0
+    if (run.swim_ticks or 0) >= M.REFRESH_TICKS then
+      require("sim.buffs").give(state, p, "refreshed", M.REFRESH_MINUTES)
+      say(ctx, state, p, "You feel refreshed.")
+    end
+    run.swim_ticks, run.swam = 0, nil
+  end
   body.yaw = comfort.yaw(body.yaw, cmd, L.turn, dt)
   body.pitch = vec.clamp((body.pitch or 0) + cmd:axis("look") * L.look * dt, -L.pitch_limit, L.pitch_limit)
   local mx, mz = cmd:axis("move_x"), cmd:axis("move_z")
@@ -601,6 +821,10 @@ local function walk(state, p, cmd, dt, ctx)
   if body.pos[3] < 0.2 and math.abs(body.pos[1]) < M.HALF then
     M.exit(state, p, ctx)
     return
+  end
+  if M.water_at(host, body.pos[1], body.pos[3]) then
+    -- stepped off the walkway; next tick's swim starts at the surface
+    body.pos[2] = M.WATER_SURFACE - 0.05
   end
   local _, where = M.allowed(host, body.pos[1], body.pos[3])
   run.room = (where and where ~= "hall") and where or nil

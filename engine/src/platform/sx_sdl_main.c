@@ -516,6 +516,7 @@ int main(int argc, char **argv) {
   SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
 #endif
   SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
+  SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8); /* add-annex-rooms: stencil portal */
   SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
   A.win = SDL_CreateWindow("Saucer", o.width, o.height, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE |
                                                             SDL_WINDOW_HIGH_PIXEL_DENSITY);
