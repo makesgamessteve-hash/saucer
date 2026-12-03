@@ -442,10 +442,91 @@ local function sauna(hw, hd)
   return out
 end
 
+
+local MOSS, BARK, NEST, CLAY = { 0.22, 0.42, 0.20 }, { 0.38, 0.24, 0.12 }, { 0.62, 0.42, 0.22 }, { 0.70, 0.48, 0.32 }
+local FERN, SHROOM, WARM, SKY = { 0.18, 0.55, 0.28 }, { 0.72, 0.25, 0.22 }, { 1.0, 0.78, 0.40 }, { 0.45, 0.72, 0.95 }
+
+local function habitat(hw, hd)
+  local out = {}
+  local h = 3.2
+  -- a den, not a grey vault: mossy floor, warm wood walls, a leafy ceiling
+  shell(out, hw, hd, h, WOOD, MOSS, { 0.28, 0.45, 0.30 }, { 0.40, 0.28, 0.14 })
+  -- packed-earth path down the middle
+  box(out, -hw + 0.4, 0.04, -0.45, hw - 0.6, 0.08, 0.45, { 0.42, 0.30, 0.16 }, "floor")
+  -- living wall on the far end
+  box(out, hw - 0.22, 0.08, -hd + 0.2, hw - 0.08, h - 0.2, hd - 0.2, { 0.16, 0.38, 0.18 }, "organic")
+  for i = -4, 4 do
+    for j = 0, 3 do
+      local z = i * (hd * 0.18)
+      local y = 0.45 + j * 0.65
+      local col = ({ FERN, LEAF, { 0.12, 0.62, 0.28 }, { 0.55, 0.70, 0.25 } })[((i + j) % 4) + 1]
+      sphere(out, hw - 0.35, y, z, 0.22 + (j % 2) * 0.08, col, nil, 6)
+    end
+  end
+  -- hanging moss from the ceiling
+  for i = -2, 2 do
+    local z = i * (hd * 0.32)
+    box(out, -0.6, h - 0.55, z - 0.08, 0.6, h - 0.08, z + 0.08, FERN, "organic")
+    cyl(out, 0.15 * i, h - 0.7, z, 0.05, 0.35, 6, LEAF, 0)
+  end
+  -- woven nest beds along the sides (sleep)
+  local function nest(x, z, r, col)
+    cyl(out, x, 0.08, z, r, 0.16, 10, col or NEST, "wood")
+    cyl(out, x, 0.18, z, r * 0.72, 0.10, 10, { 0.75, 0.62, 0.40 }, "organic")
+  end
+  nest(-hw * 0.15, -hd * 0.62, 0.70, NEST)
+  nest(hw * 0.25, -hd * 0.55, 0.55, { 0.50, 0.32, 0.16 })
+  nest(-hw * 0.05, hd * 0.58, 0.62, { 0.58, 0.38, 0.20 })
+  -- a raised alcove bed against the far wall
+  box(out, hw - 2.2, 0.08, -0.55, hw - 0.35, 0.55, 0.55, WOOD, "wood")
+  nest(hw - 1.15, 0, 0.48, { 0.68, 0.48, 0.28 })
+  -- climbing / play frame in the middle
+  for _, sx in ipairs({ -0.85, 0.85 }) do
+    cyl(out, sx, 0.08, 0.15, 0.08, 2.15, 8, BARK, "wood")
+  end
+  box(out, -0.95, 0.85, -0.15, 0.95, 0.98, 0.45, WOOD2, "wood")
+  box(out, -0.95, 1.55, -0.15, 0.95, 1.68, 0.45, WOOD2, "wood")
+  -- a slanted plank
+  box(out, -0.15, 0.20, -1.35, 0.15, 0.32, 0.20, WOOD, "wood")
+  -- hanging play ring
+  cyl(out, 0, 1.85, 0.15, 0.28, 0.06, 10, { 0.75, 0.55, 0.25 }, "wood")
+  -- food bowls near the door
+  cyl(out, -hw + 1.3, 0.08, 0.55, 0.22, 0.10, 8, CLAY, 0)
+  cyl(out, -hw + 1.3, 0.14, 0.55, 0.16, 0.06, 8, { 0.55, 0.38, 0.18 }, 0)
+  cyl(out, -hw + 1.3, 0.08, 0.05, 0.22, 0.10, 8, STEEL, "metal")
+  cyl(out, -hw + 1.3, 0.14, 0.05, 0.16, 0.05, 8, { 0.35, 0.55, 0.75 }, 0)
+  -- a fallen log and mushrooms
+  cyl(out, hw * 0.15, 0.16, hd * 0.35, 0.18, 1.6, 8, BARK, "wood")
+  -- rotate-free stand-in: a long box log along z
+  box(out, 0.8, 0.08, hd * 0.20, 1.15, 0.32, hd * 0.72, BARK, "wood")
+  sphere(out, 0.75, 0.28, hd * 0.32, 0.12, SHROOM, nil, 6)
+  sphere(out, 0.95, 0.30, hd * 0.40, 0.09, { 0.85, 0.75, 0.35 }, nil, 6)
+  sphere(out, 0.70, 0.26, hd * 0.50, 0.10, SHROOM, nil, 6)
+  -- a small tree in the far left corner
+  cyl(out, -hw + 1.6, 0.08, -hd + 1.3, 0.14, 1.35, 8, BARK, "wood")
+  sphere(out, -hw + 1.6, 1.7, -hd + 1.3, 0.65, LEAF, nil, 8)
+  sphere(out, -hw + 1.35, 1.55, -hd + 1.55, 0.40, FERN, nil, 8)
+  -- warm lanterns (biome lighting read)
+  for _, p in ipairs({
+    { -hw + 1.8, 2.15, -hd * 0.4 }, { hw * 0.3, 2.25, hd * 0.45 },
+    { hw * 0.2, 2.25, -hd * 0.45 }, { -hw + 2.2, 2.15, hd * 0.35 },
+  }) do
+    cyl(out, p[1], p[2], p[3], 0.08, 0.18, 6, DARK, "metal")
+    sphere(out, p[1], p[2] - 0.12, p[3], 0.14, WARM, 0.85, 6)
+  end
+  -- a "sky" window on the +z wall so the den is not a closed box
+  box(out, -0.9, 1.15, hd - 0.16, 0.9, 2.35, hd - 0.02, SKY, "panel", 0.35)
+  box(out, -0.98, 1.08, hd - 0.18, -0.88, 2.42, hd, WOOD, "wood")
+  box(out, 0.88, 1.08, hd - 0.18, 0.98, 2.42, hd, WOOD, "wood")
+  box(out, -0.98, 1.08, hd - 0.18, 0.98, 1.16, hd, WOOD, "wood")
+  box(out, -0.98, 2.34, hd - 0.18, 0.98, 2.42, hd, WOOD, "wood")
+  return out
+end
+
 local ROOMS = {
   greenhouse = greenhouse, workshop = workshop, trophy = trophy,
   pool = pool, aquarium = aquarium, observatory = observatory,
-  larder = larder, sauna = sauna,
+  larder = larder, sauna = sauna, habitat = habitat,
 }
 
 

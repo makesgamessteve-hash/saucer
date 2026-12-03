@@ -102,6 +102,7 @@ function M.step(state, p, dt, ctx)
     ctx.fx(state, p, "echo")
   elseif job.kind == "identify" then
     it.ident = true
+    require("sim.pets").identify_egg(it)
     if modules.find(p, it.uid) then modules.refresh(p) end
     local q = it.quirk and (" (quirk: " .. it.quirk .. ")") or ""
     ctx.msg(state, p, "Identified: " .. it.name .. q)

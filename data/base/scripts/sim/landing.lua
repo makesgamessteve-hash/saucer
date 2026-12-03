@@ -205,6 +205,17 @@ function M.souvenir(state, p)
   if not piece then return nil end
   return piece, idx
 end
+
+-- a rare surface critter. Pure, own child seed, so flora and souvenirs stay
+-- as they were. Nothing is written until the player invites it home.
+function M.critter(state, p)
+  if not M.landed(p) then return nil end
+  local idx = p.berth.site
+  local site = state.sector and state.sector.sites and state.sector.sites[idx]
+  local id = require("sim.pets").critter_species(site)
+  if not id then return nil end
+  return id, idx
+end
 function M.anchored(p) return p.berth ~= nil and p.berth ~= false end
 
 local function smooth(t) return t * t * (3 - 2 * t) end
@@ -305,6 +316,8 @@ function M.lift_off(state, p, ctx)
   b.phase, b.t, b.target_y = "lift", 0, b.at[2] + M.tune().lift_height
   ctx.msg(state, p, "Lifting off: gear retracting.")
   ctx.fx(state, p, "grow")
+  -- a following critter boards only if the player already invited it (lazy)
+  require("sim.pets").board_critter(state, p, ctx)
   return true
 end
 

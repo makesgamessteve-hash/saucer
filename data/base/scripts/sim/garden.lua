@@ -324,6 +324,7 @@ function M.growth(state, host, id, i)
   local deck, x, z = M.where(host, id, slot)
   local rate = M.light_factor(layout().of(host), host, deck, x, z)
   if slot.compost then rate = rate * (1 + plants().compost_bonus) end
+  rate = rate * (1 + require("sim.pets").pollinate(state, host))
   local g = (slot.growth or 0) + elapsed * rate
   return math.min(def and def.minutes or 30, g)
 end

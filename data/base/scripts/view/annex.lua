@@ -249,6 +249,7 @@ function M.draw_interior(v, state, p, host, emit)
       end
     end
   end
+  n = n + (require("view.pets").draw_annex(v, A, host, emit, state and state.tick or 0) or 0)
   return n
 end
 

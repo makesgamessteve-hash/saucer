@@ -563,6 +563,7 @@ function M.home_parts(v, A, o, d, tick, state)
       end
     end
   end
+  n = n + (require("view.pets").draw_home(v, A, o, d, tick, at) or 0)
   n = n + (require("view.annex").doorway(v, A, o, function(lp) return at(d, lp) end, tick, d, cam, state) or 0)
   return n
 end

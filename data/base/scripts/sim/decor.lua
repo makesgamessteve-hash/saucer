@@ -344,6 +344,7 @@ function M.comfort(state, p)
     end
   end
   if p.home and p.home.pots then require("sim.garden").add_comfort(state, p, add) end
+  if p.home and p.home.pets then require("sim.pets").add_comfort(state, p, add) end
   require("sim.decorgen").add_sets(state, p, add)
   return math.floor(total + 1e-6)
 end
