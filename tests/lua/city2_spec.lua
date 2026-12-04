@@ -149,7 +149,7 @@ describe("a city's look", function()
     for _, s in ipairs(r.solids) do if s.kind == "tower" and s.apex then n = n + 1 end end
     expect(n).to_be_greater(10)
   end)
-  it("the hint line is docked bottom-left above the console, clear of the sightline, and fades", function()
+  it("the hint line is a short toast beside the wrist strip, clear of the sightline, and fades", function()
     local st = new_state()
     local p = st.players[1]
     p.mode, p.panel, p.ship.morph = "helm", false, false
@@ -161,18 +161,19 @@ describe("a city's look", function()
     hud.draw(v, st, p, nil)
     expect(v.texts:find("WASD fly", 1, true) ~= nil).to_be_truthy()
     expect(#at).to_be(1)
-    expect(at[1][1]).to_be_less(1024 * 0.35)
-    expect(at[1][2] > 576 * 0.3 and at[1][2] < 576 * 0.65).to_be_truthy()
-    -- gone after HINT_TICKS; H shows the full help in the same corner
+    expect(at[1][1]).to_be_less(1024 * 0.55)
+    expect(at[1][2] > 576 * 0.7).to_be_truthy()
+    -- gone after HINT_TICKS; H on the HELP page shows the controls list on the cuff
     st.tick = st.tick + hud.HINT_TICKS + 5
     local v2 = fake_view({ width = 1024, height = 576 })
     hud.draw(v2, st, p, nil)
     expect(v2.texts:find("WASD fly", 1, true)).to_be(nil)
-    p.help = true
+    local rail = require("view.rail")
+    rail.pin = 5 -- the wrist's HELP page
     local v3 = fake_view({ width = 1024, height = 576 })
     hud.draw(v3, st, p, nil)
     expect(v3.texts:find("SAUCER - controls", 1, true) ~= nil).to_be_truthy()
-    p.help = false
+    rail.pin = nil
   end)
 end)
 

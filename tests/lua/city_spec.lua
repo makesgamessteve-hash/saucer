@@ -505,6 +505,8 @@ describe("finding your way", function()
     p.ship.pos = vec.add(st.sector.sites[i].pos, core(game.ruin(i), { 1440, 200, 300 }))
     p.mode = "helm"
     local v = fake_view({ width = 480 })
+    p.panel = false -- an open panel lowers the wrist
+    require("view.rail").pin = 2 -- the wrist's NAV page
     hud.draw(v, st, p, nil)
     expect(v.texts:find("PLANET CITY GRID 1/16", 1, true) ~= nil).to_be_truthy()
     expect(v.texts:find("COUPLING", 1, true) ~= nil).to_be_truthy()
@@ -513,6 +515,7 @@ describe("finding your way", function()
       hud.draw(nv, st, p, nil)
       expect(nv.texts:find("PLANET CITY", 1, true) ~= nil).to_be_truthy()
     end
+    require("view.rail").pin = nil
     local cv = fake_view({ width = 480 })
     mapv.city(cv, st, 6, 40, 200, 180, p)
     expect((cv.calls.rect or 0) > 40).to_be_truthy()

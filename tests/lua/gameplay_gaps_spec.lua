@@ -550,6 +550,8 @@ describe("saucer modules (add-items-identification-tractor 1.2)", function()
       end
       return v
     end
+    local rail = require("view.rail")
+    rail.pin = 1 -- the wrist's STAT page
     local v = view(480)
     hud.draw(v, st, p)
     expect(v.texts).to_contain("MOD 1/2 UNKNOWN EFFECT")
@@ -561,7 +563,8 @@ describe("saucer modules (add-items-identification-tractor 1.2)", function()
     m.ident = false
     local v3 = view(240)
     hud.draw(v3, st, p)
-    expect(v3.texts).to_contain("MOD 1/2 UNKNOWN EFFEC|")
+    expect(v3.texts).to_contain("MOD 1/2 UNKNOWN EFFECT|")
+    rail.pin = nil
   end)
 
   it("the HUD lists the Tractor Room target queue", function()

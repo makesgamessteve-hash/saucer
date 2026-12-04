@@ -276,7 +276,10 @@ describe("the EVA kit", function()
     expect(hud.helmet(v, st, p) > 0).to_be(true)
     p.eva.tele = 0.5
     p.eva.integrity = 20
+    local rail = require("view.rail")
+    rail.pin = 1 -- the wrist's STAT page
     render.render(v, st, 1)
+    rail.pin = nil
     local joined = table.concat(v.texts, "|")
     expect(joined).to_contain("O2")
     expect(joined).to_contain("VILLA")
@@ -286,11 +289,13 @@ describe("the EVA kit", function()
     p.eva.jet, p.eva.assist = true, true
     v = fake_view()
     hud.eva(v, st, p)
-    expect(table.concat(v.texts, "|")).to_contain("ASSIST")
+    local said = {}
+    for _, l in ipairs(rail.status_lines(st, p)) do said[#said + 1] = l[1] end
+    expect(table.concat(said, "|")).to_contain("ASSIST")
     p.eva.cool = 0
-    v = fake_view()
-    hud.eva(v, st, p)
-    expect(table.concat(v.texts, "|")).to_contain("HOME READY")
+    said = {}
+    for _, l in ipairs(rail.status_lines(st, p)) do said[#said + 1] = l[1] end
+    expect(table.concat(said, "|")).to_contain("HOME READY")
     -- the wrist: oxygen, integrity, fuel, the teleport
     local bars = xr.wrist(p, nil)
     expect(#bars).to_be(4)
@@ -306,7 +311,9 @@ describe("the EVA kit", function()
     env.at = function(state, pl) local e = at(state, pl) e.breathable, e.vacuum = true, false return e end
     p.eva.jet, p.eva.assist, p.suited, p.eva.o2 = false, false, false, 100
     v = fake_view()
+    rail.pin = 1
     render.render(v, st, 1)
+    rail.pin = nil
     env.at = at
     expect(table.concat(v.texts, "|")).to_contain("AIR OK")
   end)
