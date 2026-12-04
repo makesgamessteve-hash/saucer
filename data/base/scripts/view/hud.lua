@@ -93,11 +93,12 @@ end
 
 -- the message log as screen lines: live messages, repeats folded into "(xN)",
 -- the most urgent first, each wrapped to two lines. -> { {text, urgency} }
-function M.message_lines(state, p, cols, max_lines)
+function M.message_lines(state, p, cols, max_lines, max_age)
   local live, by_text = {}, {}
+  local age = max_age or M.MSG_TICKS
   for i = #p.msgs, 1, -1 do
     local m = p.msgs[i]
-    if state.tick - m.tick < M.MSG_TICKS then
+    if state.tick - m.tick < age then
       local e = by_text[m.text]
       if e then e.n = e.n + 1
       else
@@ -134,12 +135,6 @@ function M.lights_label(p, compact)
   return table.concat(t, " ")
 end
 
-function M.lights(v, p, compact)
-  local s = M.lights_label(p, compact)
-  if s then v:text(8, compact and 54 or 78, s, CYAN) end
-  return s
-end
-
 local HELP = {
   "SAUCER - controls",
   "Walk or fly: W A S D, look: mouse (click to capture)",
@@ -166,16 +161,6 @@ local HELP = {
   "Camera C, mystery M, help H/F1 (gamepad, touch, WebXR too)",
 }
 M.HELP = HELP
-
-function M.ladder(v, p, x, y)
-  local ship = p.ship
-  for i, c in ipairs(configs.all()) do
-    local col = DIM
-    if i == ship.size then col = ship.morph and AMBER or GREEN end
-    v:rect(x + (i - 1) * 12, y, 10, 10, { col[1] * 0.3, col[2] * 0.3, col[3] * 0.3, 0.8 })
-    v:text(x + 1 + (i - 1) * 12, y + 1, c.name:sub(1, 1), col)
-  end
-end
 
 -- where the player is and what Use would do right now
 M.LAND_READOUT = 90   -- m: the landing readout shows when the ground is this close
@@ -698,37 +683,10 @@ draw_inner = function(v, state, p, target)
   end
   M.weather(v, state, p)
   M.grid_banner(v, state, p)
-  -- size + charge
-  v:rect(4, 4, 120, 28, { 0, 0, 0, 0.45 })
-  v:text(8, 7, c.name:upper(), WHITE)
-  M.ladder(v, p, 70, 6)
-  local charge = ship.charge / require("sim.ship").max_charge(ship)
-  v:rect(8, 18, 100, 5, { 0.15, 0.15, 0.2, 1 })
-  v:rect(8, 18, 100 * charge, 5, charge > 0.3 and CYAN or RED)
-  v:text(8, 25, string.format("CHG %d", ship.charge // 1), DIM)
-  -- gameplay gaps: fitted saucer modules (an unidentified one is an "Unknown effect")
-  local ml = require("sim.modules").line(p)
-  if ml then v:text(64, 25, ml:sub(1, (v.width - 68) // 8), require("sim.modules").unknown(p) and AMBER or DIM) end
-  -- hold
-  local hot = 0
-  for _, it in ipairs(p.hold) do if it.hot then hot = hot + 1 end end
-  if not compact then
-    v:text(8, 36, string.format("HOLD %d/%d HOT %d BANK %dc", #p.hold, require("sim.upgrades").hold_slots(p), hot, p.banked_value), DIM)
-  end
-  -- hull, shield and credits (milestone 3)
-  local sh, hu = (ship.shield or 100) / 100, (ship.hull or 100) / 100
-  v:rect(128, 6, 60, 4, { 0.15, 0.15, 0.2, 1 })
-  v:rect(128, 6, 60 * math.max(0, sh), 4, CYAN)
-  v:rect(128, 12, 60, 4, { 0.15, 0.15, 0.2, 1 })
-  v:rect(128, 12, 60 * math.max(0, hu), 4, hu > 0.3 and GREEN or RED)
-  v:text(128, 19, string.format("%dc", p.credits or 0), AMBER)
-  -- add-home-among-stars: Hardcore is always on screen
-  -- (under the status lines; "HC" inside the Charge box in a compact view)
-  if state.hardcore then
-    if compact then v:text(96, 25, "HC", RED) else v:text(8, p.mode == "foot" and 116 or 76, "HARDCORE", RED) end
-  end
-  local ls = M.lab_status(state, p)
-  if ls and not compact then v:text(8, 56, ls, DIM) end
+  -- add-slim-rail-wrist: the status stacks that sat top-left, top-centre and top-right are the
+  -- rail (vitals, credits, where, nav) and the wrist's STAT / NAV / MSN / LOG pages now
+  local rail = require("view.rail")
+  rail.rail(v, state, p, compact)
   -- add-playtest-recs: the centre alerts as one stack, most urgent on top
   local alerts = M.alerts(state, p, W)
   local ay = H // 2 - (compact and 20 or 44) - (#alerts - 1) * 11
@@ -740,31 +698,29 @@ draw_inner = function(v, state, p, target)
     ay = ay + 11
   end
   if p.mode == "helm" or p.mode == "foot" then M.suspicion(v, state, p, compact) end
-  if p.shroud then
-    local moving = vec.len(ship.vel or { 0, 0, 0 }) > require("sim.sentry").tune().shroud.still
-    v:text(128, 26, moving and "SHROUD (MOVING)" or "SHROUD", moving and AMBER or CYAN)
-  end
-  if (p.decoys or 0) > 0 and not compact and p.mode ~= "foot" then v:text(8, 66, string.format("DECOYS %d", p.decoys), DIM) end
-  M.lights(v, p, compact)
   if p.visiting then v:text(W // 2 - 64, 36, string.format("VISITING P%d'S DOME", p.visiting), GREEN) end
   M.jump(v, state, p, compact)
   -- (on touch the lift slider reads the altitude instead of the tape)
   if p.mode == "helm" and not compact and not tl then M.altitude(v, p) end
   -- crosshair, where you are and what Use does
   v:text(W // 2 - 4, H // 2 - 4, "+", p.tractor and AMBER or WHITE)
-  local where, hint = M.status(p, state)
-  v:text(8, 46, where, CYAN)
+  local _, hint = M.status(p, state)
   if hint then
-    if not compact then hint = fit(hint) end
-    -- (in a split view it sits above the messages, clear of the beam scope)
+    -- long instructional lines (boarding the standing Villa, a long Use prompt) wrap
+    -- to two short centre lines, not one banner across the view
+    hint = hint:gsub("  /  ", "  ")
     if compact then
-      -- one line per part ("F: MINI BEAM  E: UNFOLD" -> two lines), left of the scope
       local parts = {}
       for part in (hint .. "  "):gmatch("(.-)  +") do parts[#parts + 1] = part end
       local hx, hy, hc = 6, H - 34, (W - 64) // 8
       if tl then hx, hy, hc = tl.msg.x * W + 2, tl.msg.y * H - 12, math.max(4, (tl.msg.w * W - 4) // 8) end
       for i = #parts, 1, -1 do v:text(hx, hy - (#parts - i) * 10, parts[i]:sub(1, hc), AMBER) end
-    else M.ct(v, H // 2 + 40, hint, AMBER) end
+    elseif #hint > 28 then
+      local parts = {}
+      for part in (hint .. "  "):gmatch("(.-)  +") do parts[#parts + 1] = part end
+      if #parts < 2 then parts = M.wrap(hint, 36, 2) end
+      for i, t in ipairs(parts) do M.ct(v, H // 2 + 30 + (i - 1) * 10, t:sub(1, 36), AMBER) end
+    else M.ct(v, H // 2 + 40, fit(hint), AMBER) end
   end
   -- add-dock-land-eva: the landing readout while the gear has ground to look at
   local lr = p.mode == "helm" and not compact and state and require("sim.landing").readout(state, p)
@@ -774,74 +730,11 @@ draw_inner = function(v, state, p, target)
       lr.ok and "L: LAND" or landing.SHORT[lr.why] or "NO")
     M.ct(v, H // 2 + 54, txt, lr.ok and GREEN or AMBER)
   end
-  -- navigation
-  local site, d = M.nav(state, p)
-  if p.holo_run or p.mode == "foot" then site = nil end
   if p.mode == "foot" and p.station then M.station(v, state, p) end
   if p.mode == "foot" and p.excursion then M.excursion(v, state, p) end
-  -- add-wider-dark: in a narrow split-screen view these go right-aligned
-  -- under the size box instead of across the top
-  local function nav(dx, y, t, col)
-    if compact then
-      if y == 0 then v:text(W - 4 - #t * 8, 36, t, col) end
-    elseif W < 400 then v:text(W - 4 - #t * 8, 56 + y, t, col) else v:text(W // 2 - dx, 6 + y, t, col) end
-  end
-  if site then
-    local c = M.site_center(state, site)
-    nav(60, 0, string.format("%s SITE %d %dm", M.bearing(p, c), site.id, vec.dist(c, p.ship.pos) // 1), CYAN)
-    nav(60, 10, M.elevation_cue(p, c), CYAN)
-    if p.docked then nav(60, 20, W < 400 and "DOCKED" or "DOCKED AT THE TRADER", GREEN) end
-  elseif p.site ~= 0 then
-    local cr = require("sim.game").ruin(p.site)
-    if cr and cr.city then
-      -- add-cities: the body, the district under you, the grid and the beacon to follow
-      local cities = require("sim.cities")
-      local pd = cities.district_at(cr, p.ship.pos)
-      local on, n = cities.grid(state, p.site, cr)
-      local lines = { string.format("%s CITY GRID %d/%d", cr.city.body:upper(), on, n), pd.label:upper() }
-      local b = cities.beacon(state, p.site, cr, p.ship.pos)
-      if b then
-        lines[3] = string.format("%s %s %dM %s", M.bearing(p, b.pos), b.short, b.dist // 1, M.elevation_cue(p, b.pos))
-      end
-      for i, t in ipairs(lines) do
-        if compact then nav(70, 0, t, i == 3 and CYAN or AMBER) elseif W < 400 then nav(70, (i - 1) * 10, t, i == 3 and CYAN or AMBER)
-        else v:text(8, 76 + (i - 1) * 10, t, i == 3 and CYAN or AMBER) end
-      end
-      if (p.scan_until or 0) > state.tick then v:text(8, 106, "SCANNING", CYAN) end
-    else
-      nav(40, 0, "IN DERELICT " .. p.site, AMBER)
-      if (p.scan_until or 0) > state.tick then nav(40, 10, "SCANNING", CYAN) end
-    end
-  end
   -- the belly beam's alignment indicator (add-tractor-beam)
   -- (a two-way split half still has room for the scope: the beam needs it)
   if not compact or H >= 200 then M.beam(v, state, p, target) end
-  -- mystery
-  local m = state.mystery
-  if compact then -- no room
-  elseif m.mode == "off" then
-    v:text(W - 72, 6, "SANDBOX", DIM)
-  else
-    local t = string.format("%s %d/%d", m.title:upper(), m.found, #m.echoes)
-    -- add-wider-dark: a split-screen view is too narrow for the top row
-    local story = require("sim.story")
-    -- add-run-story: the story's own counter beside the mystery's, and in hints mode where the next clue is
-    v:text(W - 4 - #t * 8, W < 400 and 86 or 6, t, m.solved and GREEN or AMBER)
-    local y0 = W < 400 and 108 or 28
-    local sc = story.counter(state)
-    if sc then
-      v:text(W - 4 - #sc * 8, y0, sc, m.solved and GREEN or AMBER)
-      y0 = y0 + 10
-    end
-    local sh = story.hint(state)
-    if sh then
-      sh = sh:sub(1, (W - 8) // 8 // 2 + 6)
-      v:text(W - 4 - #sh * 8, y0, sh, CYAN)
-    end
-  end
-  -- messages
-  -- add-playtest-recs: wrapped, repeats folded, the most urgent first
-  -- (two lines under an open panel, so the two never overlap)
   -- add-playtest-recs: the hint for the current context only, wrapped, for
   -- a while after the context changes (and at the start)
   local ctxk = (v.player or 0) .. ":" .. M.hint_context(p) .. ":" .. mode
@@ -850,28 +743,11 @@ draw_inner = function(v, state, p, target)
     hs = { key = ctxk, tick = state.tick }
     hint_seen[v.player or 0] = hs
   end
-  local hl, hcols, hfade = {}, 0, 0
-  if (not compact or tl) and not p.panel and state.tick - hs.tick < M.HINT_TICKS then
-    hcols = math.max(12, (W * 30 // 100) // 8)
-    if tl then hcols = math.max(8, math.min(40, (tl.msg.w * W - 4) // 8)) end
-    hl = M.wrap(M.hint_for(p, mode), hcols, tl and 3 or 5)
-    hfade = math.min(1, (M.HINT_TICKS - (state.tick - hs.tick)) / 60)
-  end
-  local mx, mw, mbot, mmax = 6, W - 12, H - 2, ((compact and not tl) or p.panel) and 2 or 5
-  if tl then -- add-mobile-touch-ux: the log (and the hint over it) share the clear column
-    local room = math.max(0, (tl.msg.h * H - 2) // 10)
-    if #hl > room - 1 then hl = {} end
-    mx, mw, mbot = tl.msg.x * W + 4, tl.msg.w * W - 8, (tl.msg.y + tl.msg.h) * H
-    mmax = math.min(mmax, room - #hl)
-  end
-  local lines = mmax > 0 and M.message_lines(state, p, math.max(4, mw // 8), mmax) or {}
-  local y = mbot - 10 - (#lines - 1) * 10
-  -- a soft backing so the log reads over the console and the room behind it
-  if #lines > 0 then v:rect(mx - 4, y - 2, mw + 8, #lines * 10 + 3, { 0, 0.02, 0.06, 0.55 }) end
-  for _, l in ipairs(lines) do
-    v:text(mx, y, l[1], l[2] == 3 and RED or (l[2] == 2 and AMBER or WHITE))
-    y = y + 10
-  end
+  local want_hint = (not compact or tl) and not p.panel and state.tick - hs.tick < M.HINT_TICKS
+  local hfade = want_hint and math.min(1, (M.HINT_TICKS - (state.tick - hs.tick)) / 60) or 0
+  -- add-slim-rail-wrist: the message log is the wrist's LOG page; new messages show as toasts
+  local ws = rail.wrist(v, state, p, compact, tl)
+  if ws.raised then want_hint = false end
   M.home(v, state, p)
   local fs = p.mode ~= "foot" and M.fold_status(p) or nil
   if fs then M.ct(v, H // 2 - 30, fs, CYAN) end
@@ -880,19 +756,32 @@ draw_inner = function(v, state, p, target)
     v:rect(0, 0, W, H, { 0, 0, 0.02, 1 - (state.tick - p.slept_tick) / 120 })
   end
   M.panel(v, state, p)
-  if p.help then
-    -- docked bottom-left (only while H is on), not over the middle of the view
-    local hy = H * 62 // 100 - 12 * #HELP - 8
-    v:rect(2, hy, 340, 12 * #HELP + 8, { 0, 0, 0.05, 0.8 })
-    for i, line in ipairs(HELP) do v:text(8, hy - 4 + i * 12, line, i == 1 and AMBER or WHITE) end
-  end
   if tl then M.touch(v, state, p) end
+  -- a short two-line toast beside or above the wrist strip (or in the touch clear column),
+  -- never a multi-line wall mid-left over the view
+  local hl, hcols, x0, y0 = {}, 0, 4, 0
+  if want_hint then
+    if tl then
+      x0 = tl.msg.x * W + 4
+      hcols = math.max(8, math.min(40, (tl.msg.w * W - 8) // 8))
+      hl = M.wrap(M.hint_for(p, mode), hcols, 2)
+      y0 = (tl.msg.y + tl.msg.h) * H - 10 * (ws.toasts or 0) - 10 * #hl - 2
+      if #hl + (ws.toasts or 0) > (tl.msg.h * H - 2) // 10 then hl = {} end
+    else
+      if ws.box then
+        x0 = ws.box[1] + ws.box[3] + 14
+        hcols = math.max(12, (W - x0 - 4) // 8)
+      else
+        x0, hcols = 6, math.max(12, (W - 12) // 8)
+      end
+      hl = M.wrap(M.hint_for(p, mode), hcols, 2)
+      local ybot = H - 4
+      if ws.toasts and ws.toasts > 0 then ybot = ybot - 10 * ws.toasts - 4 end
+      y0 = ybot - 10 * #hl
+      if ws.box and y0 < ws.box[2] + 2 then y0 = math.max(rail.RAIL_H + 2, ws.box[2] - 8 - 10 * #hl) end
+    end
+  end
   if #hl > 0 then
-    -- the hint is docked bottom-left above the console, out of the sightline (never over the status stacks,
-    -- the alerts or the message log), for a few seconds after the context changes;
-    -- on touch: right over the log in the clear column, not under the move stick
-    local x0, y0 = 4, M.dock_y(H, #hl)
-    if tl then x0, y0 = mx, mbot - 10 * #lines - 10 * #hl - 2 end
     v:rect(x0 - 2, y0 - 3, hcols * 8 + 4, 10 * #hl + 4, { 0, 0.02, 0.06, 0.5 * hfade })
     for i, l in ipairs(hl) do v:text(x0, y0 + 10 * (i - 1), l, { DIM[1], DIM[2], DIM[3], hfade }) end
   end
@@ -926,11 +815,7 @@ function M.jump(v, state, p, compact)
   local narrow = W < 400
   local galaxy = require("sim.galaxy")
   local g = galaxy.generate(state.seed)
-  local here = g.sectors[state.sector_id or 1]
-  if here and not compact then
-    local t = here.name:upper()
-    v:text(W - 4 - #t * 8, narrow and 96 or 16, t, here.heart and { 1, 0.45, 0.65, 1 } or DIM)
-  end
+  -- (add-slim-rail-wrist: the sector's name is on the wrist's NAV and MSN pages)
   local m = state.mystery
   if require("sim.heart").can_vote(state, p) and not m.votes[tostring(p.index)] and state.tick % 60 < 45 then
     local t = narrow and "HEART OPEN - TAB TO VOTE" or "THE HEART IS OPEN - TAB TO VOTE"
@@ -970,12 +855,7 @@ local PAPER, INK = { 0.93, 0.88, 0.76, 0.96 }, { 0.18, 0.14, 0.1, 1 }
 function M.home(v, state, p)
   local W, H = v.width, v.height
   local n = 0
-  local bl = require("sim.buffs").list(state, p)
-  for i, b in ipairs(bl) do
-    local t = string.format("%s %d:%02d", b.name:upper(), b.left // 60, (b.left % 60) // 1)
-    v:text(W - 4 - #t * 8, 16 + i * 10, t, GREEN)
-    n = n + 1
-  end
+  -- (add-slim-rail-wrist: active buffs are on the wrist's STAT page)
   if p.reading then
     local books = require("sim.books")
     local r = books.resolve(state, p.reading.id)
@@ -1035,8 +915,7 @@ end
 function M.station(v, state, p)
   local visit = require("sim.visit")
   local W, H = v.width, v.height
-  local text, kind = visit.coin_text(p)
-  v:text(8, 66, text, kind == "alarm" and RED or (kind == "busy" and AMBER or GREEN))
+  -- (add-slim-rail-wrist: where the coin is is the rail's nav item)
   local pos, d, mode = visit.thief_info(p)
   if mode == "flee" then
     local b = p.station.body
@@ -1091,38 +970,15 @@ end
 
 -- add-dock-land-eva: the helmet's readout. The top-left stack is oxygen, suit integrity and fuel; below it
 -- the world (gravity, temperature, radiation); right: a dial to the Villa; bottom: the emergency teleport.
-local function gauge(v, y, label, frac, col, alert, tick)
-  v:text(8, y, label, (alert and (tick // 15) % 2 == 0) and WHITE or col)
-  v:rect(74, y + 2, 70, 5, { 0.15, 0.15, 0.2, 1 })
-  v:rect(74, y + 2, 70 * vec.clamp(frac, 0, 1), 5, col)
-end
 function M.eva(v, state, p)
+  -- add-slim-rail-wrist: oxygen, suit and fuel are the rail's bars, the Villa's distance its nav item,
+  -- gravity, temperature, radiation, loot and the teleport's readiness the wrist's STAT page
   local eva = require("sim.eva")
   local st = eva.status(state, p)
   local W, H = v.width, v.height
-  v:rect(4, 60, 144, 74, { 0, 0, 0, 0.55 })
   local o = st.o2 / st.o2_max
   local ig = st.integrity / st.integrity_max
-  local fu = st.fuel / st.fuel_max
   local vac = not st.breathable
-  gauge(v, 63, vac and string.format("O2 %3d%%", st.o2 // 1) or "AIR OK ", o, o > 0.3 and CYAN or (o > 0.15 and AMBER or RED), vac and o <= 0.15, state.tick)
-  gauge(v, 73, string.format("SUIT %3d", st.integrity // 1), ig, ig > 0.3 and GREEN or (ig > 0.15 and AMBER or RED), ig <= 0.15, state.tick)
-  gauge(v, 83, string.format("FUEL %3d", st.fuel // 1), fu, fu > 0.3 and CYAN or (fu > 0.1 and AMBER or RED), fu <= 0.1 and st.jet, state.tick)
-  v:text(8, 94, string.format("G %.2f  %+dC", st.g, st.temp // 1), DIM)
-  v:text(8, 104, string.format("RAD %.2f  LOOT %d", st.rad, st.loot), st.rad > 0.3 and AMBER or DIM)
-  v:text(8, 114, st.jet and (st.assist and "ASSIST" or "JET ON") or (st.refill and "REFILLING" or st.env:upper()), (st.jet or st.refill) and GREEN or DIM)
-  -- the dial to the Villa: a ring and a dot at the bearing (up = ahead)
-  local dx, dy, dr = W - 34, 62, 14
-  v:rect(dx - dr - 2, dy - dr - 2, dr * 2 + 4, dr * 2 + 4, { 0, 0, 0, 0.45 })
-  M.ring(v, dx, dy, dr, DIM)
-  local a = st.bearing
-  local px, py = dx + math.sin(a) * (dr - 3), dy - math.cos(a) * (dr - 3)
-  v:rect(px - 2, py - 2, 5, 5, GREEN)
-  v:rect(dx, dy - dr, 1, 3, DIM)
-  local t = string.format("VILLA %dM", st.dist // 1)
-  v:text(W - 4 - #t * 8, dy + dr + 6, t, GREEN)
-  local up = st.dy > 2 and "ABOVE" or (st.dy < -2 and "BELOW" or "LEVEL")
-  v:text(W - 4 - #up * 8, dy + dr + 16, up, DIM)
   -- warnings and the emergency teleport
   if st.o2 / st.o2_max <= 0.3 and vac then
     M.ct(v, H // 2 - 40, o <= 0.15 and "! OXYGEN CRITICAL !" or "OXYGEN LOW", o <= 0.15 and RED or AMBER)
@@ -1133,11 +989,6 @@ function M.eva(v, state, p)
     v:rect(W // 2 - 60, H - 60, 120, 6, { 0.15, 0.15, 0.2, 1 })
     v:rect(W // 2 - 60, H - 60, 120 * vec.clamp(st.tele, 0, 1), 6, WHITE)
     M.ct(v, H - 74, "EMERGENCY TELEPORT CHARGING - BACKSPACE CANCELS", WHITE)
-  elseif st.cool > 0 then
-    local t2 = string.format("HOME %d:%02d", st.cool // 60, st.cool % 60 // 1)
-    v:text(8, 124, t2, DIM)
-  else
-    v:text(8, 124, "HOME READY", GREEN)
   end
   -- the flash
   local k = 1 - (state.tick - st.flash) / (eva.tune().flash * 60)
@@ -1146,35 +997,18 @@ function M.eva(v, state, p)
 end
 
 function M.excursion(v, state, p)
+  -- add-slim-rail-wrist: the suit is the rail's first bar, the hands and the coin are on the wrist's
+  -- STAT and NAV pages, your caches' bearings the rail's nav item; the warnings stay in the middle
   local ex = require("sim.excursion")
   local T = ex.tune()
   local W, H = v.width, v.height
   local e = p.excursion
   local s = math.max(0, (p.suit or 0) / T.suit.max)
-  local col = s > 0.3 and CYAN or (s > 0.1 and AMBER or RED)
-  local blink = s <= 0.1 and (state.tick // 15) % 2 == 0
   local kit = require("sim.eva").active(p)
-  local oy = 0
   if kit then
     M.eva(v, state, p)
-    oy = 56
     if p.suited then M.helmet(v, state, p) end
-  else
-    v:rect(4, 60, 120, 40, { 0, 0, 0, 0.45 })
-    v:text(8, 63, string.format("SUIT %d%%", (p.suit or 0) // 1), blink and WHITE or col)
-    v:rect(8, 73, 100, 5, { 0.15, 0.15, 0.2, 1 })
-    v:rect(8, 73, 100 * s, 5, col)
   end
-  -- hands: four slots
-  for i = 1, T.hands do
-    local it = p.hands[i]
-    local x = 8 + (i - 1) * 14
-    v:rect(x, 82 + oy, 12, 12, it and (it.delicate and { 0.2, 0.5, 0.6, 0.9 } or { 0.5, 0.38, 0.15, 0.9 }) or { 0.15, 0.15, 0.2, 0.8 })
-    if it then v:text(x + 2, 84 + oy, (it.name or "?"):sub(1, 1), WHITE) end
-  end
-  v:text(70, 84 + oy, "HANDS", DIM)
-  local text, kind = ex.coin_text(p)
-  v:text(8, 104 + oy, text, kind == "busy" and AMBER or GREEN)
   if s <= 0.3 and not kit then
     local t = s <= 0.1 and "! SUIT CHARGE CRITICAL - DEPLOY (E) !" or "SUIT CHARGE LOW"
     M.ct(v, H // 2 - 56, t, s <= 0.1 and RED or AMBER)
@@ -1183,18 +1017,6 @@ function M.excursion(v, state, p)
     local f = vec.clamp(e.work.t / e.work.total, 0, 1)
     v:rect(W // 2 - 50, H // 2 + 52, 100, 4, { 0.15, 0.15, 0.2, 1 })
     v:rect(W // 2 - 50, H // 2 + 52, 100 * f, 4, AMBER)
-  end
-  -- your caches here: which way and how far
-  local b = e.body
-  local n = 0
-  for _, c in ipairs(state.caches or {}) do
-    if c.owner == p.record_index and c.site == e.site and n < 2 then
-      local a = saucer.math.wrap(saucer.math.atan2(c.pos[1] - b.pos[1], c.pos[3] - b.pos[3]) - b.yaw)
-      local dir = math.abs(a) < 0.4 and "AHEAD" or (math.abs(a) > 2.6 and "BEHIND" or (a > 0 and "LEFT" or "RIGHT"))
-      local t = string.format("CACHE %s %dm", dir, vec.dist(c.pos, b.pos) // 1)
-      v:text(W - 4 - #t * 8, 40 + n * 10, t, AMBER)
-      n = n + 1
-    end
   end
   return 1
 end

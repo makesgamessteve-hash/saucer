@@ -818,7 +818,15 @@ describe("hive kit, map, HUD and music", function()
     render.render(v, saucer.util.readonly(st), 1)
     expect(v.texts).to_contain("CLAMPED")
     expect(v.texts).to_contain("SHROUD")
-    expect(v.texts).to_contain("DECOYS 2")
+    -- the decoys count is on the wrist's STAT page, which a panel lowers
+    local open = p.panel
+    p.panel = false
+    local rail = require("view.rail")
+    rail.pin = 1
+    local wv = fake_view()
+    render.render(wv, saucer.util.readonly(st), 1)
+    rail.pin, p.panel = nil, open
+    expect(wv.texts).to_contain("DECOYS 2")
     expect(v.texts).to_contain("SECTOR MAP")
     expect(v.texts).to_contain("SPOOLING")
     st.jump.spool = -1

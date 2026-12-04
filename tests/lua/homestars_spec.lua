@@ -373,7 +373,9 @@ describe("Hardcore", function()
     local p = st.players[1]
     stand(p, "planner")
     local v = fake_view()
+    require("view.rail").pin = 1 -- the wrist's STAT page
     hud.draw(v, st, p)
+    require("view.rail").pin = nil
     expect(v.texts).to_contain("HARDCORE")
     local v2 = fake_view({ width = 240, height = 270 })
     hud.draw(v2, st, p)

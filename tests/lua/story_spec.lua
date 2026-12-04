@@ -643,6 +643,8 @@ describe("story hints and notices", function()
     local p = st.players[1]
     home.get_up(st, p, game.ctx)
     p.mode = "helm"
+    local rail = require("view.rail")
+    rail.pin = 3 -- the wrist's MSN page
     local v = fake_view(480, 270)
     hud.draw(v, st, p, nil)
     expect(v.texts:find("STORY 0/" .. story.clue_count(st.story), 1, true) ~= nil).to_be(true)
@@ -664,6 +666,7 @@ describe("story hints and notices", function()
     local v4 = fake_view(480, 270)
     hud.draw(v4, st, p, nil)
     expect(v4.texts:find("SANDBOX", 1, true) ~= nil and v4.texts:find("STORY %d+/%d+  ") == nil).to_be(true)
+    rail.pin = nil
   end)
   it("the hologram turns over the holotable when the home is drawn", function()
     local A = assets.init()

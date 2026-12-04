@@ -546,7 +546,9 @@ describe("saves and the views", function()
     visit.pocket(st, o, visit.pocket_size(), ctx)
     local before = require("lib.meshkit").copy(st)
     local v = fake_view()
+    require("view.rail").pin = 1 -- the wrist's STAT page names the saucer's size
     render.render(v, saucer.util.readonly(st), 1)
+    require("view.rail").pin = nil
     expect(v.calls.mesh).to_be_greater(10)
     expect(v.texts).to_contain("POCKET")
     expect(v.texts).to_contain("RESHAPING")

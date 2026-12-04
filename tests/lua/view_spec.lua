@@ -42,7 +42,9 @@ describe("render", function()
     local st = new_state(2)
     local v = fake_view()
     local before = require("lib.meshkit").copy(st)
+    require("view.rail").pin = 1 -- the wrist's STAT page names the saucer
     render.render(v, saucer.util.readonly(st), 1)
+    require("view.rail").pin = nil
     expect(v.calls.camera).to_be(1)
     expect(v.calls.mesh).to_be_greater(4)
     expect(v.texts).to_contain("VILLA")
@@ -133,9 +135,16 @@ describe("render", function()
     render.render(v, st, 1)
     expect(v.calls.billboard).to_be_greater(3)
     expect(v.texts).to_contain("IN DERELICT 1")
-    expect(v.texts).to_contain("SANDBOX")
-    expect(v.texts).to_contain("controls")
     expect(v.texts).to_contain("SEAT")
+    -- the wrist's MSN page and the HELP page (the controls list, on the cuff)
+    local rail = require("view.rail")
+    for step, want in pairs({ [3] = "SANDBOX", [5] = "controls" }) do
+      rail.pin = step
+      local pv = fake_view()
+      render.render(pv, st, 1)
+      expect(pv.texts).to_contain(want)
+    end
+    rail.pin = nil
     -- mid-fold: both the hull and the folding rooms are drawn
     p.ship.size, p.mode = 1, "helm"
     shipm.request(p.ship, 2, function() return false end)
