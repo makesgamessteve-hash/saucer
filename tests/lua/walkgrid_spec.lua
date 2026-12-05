@@ -140,4 +140,28 @@ describe("walkgrid", function()
     expect(path).to_be_truthy()
     expect(#path >= 1).to_be(true)
   end)
+
+  it("a repeat path on the same layout reuses the raster and matches a fresh build", function()
+    local L = layout.base()
+    local from, to = { deck = 1, x = 0, z = 4 }, { deck = 2, x = 0, z = -7.4 }
+    local a = walkgrid.path(L, nil, from, to)
+    local b = walkgrid.path(L, nil, from, to)
+    -- an empty extra list forces a fresh raster and the flood-first route
+    local c = walkgrid.path(L, {}, from, to)
+    expect(#a).to_be(#c)
+    expect(#b).to_be(#c)
+    for i = 1, #c do
+      expect(a[i][1]).to_be(c[i][1])
+      expect(a[i][3]).to_be(c[i][3])
+    end
+  end)
+
+  it("a start inside a solid finds no path, as before the raster cache", function()
+    local L = layout.base()
+    local extra = { { deck = 1, box = { -0.6, 3.4, 0.6, 4.6 } } }
+    expect(walkgrid.path(L, extra, { deck = 1, x = 0, z = 4 }, { deck = 1, x = 0, z = -4 })).to_be(nil)
+    -- a deck that does not exist has no path either
+    expect(walkgrid.path(L, nil, { deck = 9, x = 0, z = 4 }, { deck = 1, x = 0, z = -4 })).to_be(nil)
+    expect(walkgrid.path(L, nil, { deck = 1, x = 0, z = 4 }, { deck = 9, x = 0, z = -4 })).to_be(nil)
+  end)
 end)
