@@ -611,3 +611,86 @@ describe("edit edges: snaps, placed pieces, undo kinds", function()
     expect(homeedit.step(st, p, cmd({ pressed = { "use" } }), ctx())).to_be(false)
   end)
 end)
+
+describe("reach check memo", function()
+  local walkgrid = require("sim.walkgrid")
+  local function counting()
+    local real, n = walkgrid.stations_ok, 0
+    walkgrid.stations_ok = function(...) n = n + 1; return real(...) end
+    return function() return n end, function() walkgrid.stations_ok = real end
+  end
+
+  it("floods once per spot while a carried lamp stands still", function()
+    local st = new_state()
+    local p = st.players[1]
+    wake(st)
+    stand(p, "planner")
+    homeedit.reset_reach_memo()
+    local def = decor.furniture("lamp")
+    local count, restore = counting()
+    local ok1, why1 = homeedit.can_place(st, p, def, 1, -3.0, 2.0, 0, {})
+    local ok2, why2 = homeedit.can_place(st, p, def, 1, -3.0, 2.0, 0, {})
+    expect(ok2).to_be(ok1)
+    expect(why2).to_be(why1)
+    expect(count()).to_be(1)
+    homeedit.can_place(st, p, def, 1, -2.5, 2.0, 0, {})
+    expect(count()).to_be(2)
+    -- a placed piece changes the extra solids, so the old answer is not reused
+    decor.ensure(p)
+    local before = count()
+    p.decor.placed[#p.decor.placed + 1] = { id = 9001, kind = "lamp", deck = 1, x = 3.0, z = 2.0, q = 0 }
+    homeedit.can_place(st, p, def, 1, -3.0, 2.0, 0, {})
+    expect(count()).to_be(before + 1)
+    table.remove(p.decor.placed)
+    restore()
+  end)
+
+  it("gives the same answers as a fresh check and starts over when full", function()
+    local st = new_state()
+    local p = st.players[1]
+    wake(st)
+    stand(p, "planner")
+    local def = decor.furniture("lamp")
+    local spots = { { 1, -3.0, 2.0 }, { 1, 0, 4 }, { 2, 2.7, 0.8 }, { 1, 0, 0 } }
+    local fresh = {}
+    for i, s in ipairs(spots) do
+      homeedit.reset_reach_memo()
+      local ok, why = homeedit.can_place(st, p, def, s[1], s[2], s[3], 0, {})
+      fresh[i] = { ok, why }
+    end
+    homeedit.reset_reach_memo()
+    for _ = 1, 2 do
+      for i, s in ipairs(spots) do
+        local ok, why = homeedit.can_place(st, p, def, s[1], s[2], s[3], 0, {})
+        expect(ok).to_be(fresh[i][1])
+        expect(why).to_be(fresh[i][2])
+      end
+    end
+    local keep = homeedit.REACH_MEMO_MAX
+    homeedit.REACH_MEMO_MAX = 1
+    local count, restore = counting()
+    homeedit.can_place(st, p, def, 1, -3.0, 2.0, 0, {})
+    homeedit.can_place(st, p, def, 1, -3.0, 2.0, 0, {})
+    expect(count()).to_be(2)
+    restore()
+    homeedit.REACH_MEMO_MAX = keep
+  end)
+
+  it("remembers a built-in move by its spot", function()
+    local st = new_state()
+    local p = st.players[1]
+    wake(st)
+    stand(p, "planner")
+    homeedit.reset_reach_memo()
+    local f = layout.piece(layout.base(), "nightstand")
+    local def = homeedit.builtin_def(f)
+    local count, restore = counting()
+    local a1, w1 = homeedit.can_place(st, p, def, 2, 2.7, 0.8, 0, { builtin = "nightstand" })
+    local a2, w2 = homeedit.can_place(st, p, def, 2, 2.7, 0.8, 0, { builtin = "nightstand" })
+    expect(a2).to_be(a1)
+    expect(w2).to_be(w1)
+    expect(count() <= 1).to_be(true)
+    restore()
+  end)
+end)
+

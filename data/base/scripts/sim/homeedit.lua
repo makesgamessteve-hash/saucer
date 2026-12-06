@@ -214,6 +214,37 @@ local function extras(host, skip_placed_id)
   return out
 end
 
+-- The reach check floods the whole walk raster. The ghost asks it every frame
+-- (render and HUD) while a piece is carried, so remember answers per layout
+-- table. A new layout table means the layout changed; the key holds every
+-- extra solid, so placing, moving or packing a piece gives a new key.
+local reach_memo = { L = nil, map = {}, n = 0 }
+M.REACH_MEMO_MAX = 256
+
+local function box_key(ex)
+  local parts = {}
+  for i, e in ipairs(ex) do
+    local b = e.box
+    parts[i] = string.format("%d:%.4f,%.4f,%.4f,%.4f", e.deck, b[1], b[2], b[3], b[4])
+  end
+  return table.concat(parts, ";")
+end
+
+local function reach_ok(L, key, fn)
+  if reach_memo.L ~= L or reach_memo.n >= M.REACH_MEMO_MAX then
+    reach_memo.L, reach_memo.map, reach_memo.n = L, {}, 0
+  end
+  local hit = reach_memo.map[key]
+  if hit then return hit[1], hit[2] end
+  local ok, why = fn()
+  reach_memo.map[key] = { ok, why }
+  reach_memo.n = reach_memo.n + 1
+  return ok, why
+end
+
+-- tests: forget remembered reach answers
+function M.reset_reach_memo() reach_memo.L, reach_memo.map, reach_memo.n = nil, {}, 0 end
+
 function M.can_place(state, p, def, d, x, z, turn, skip)
   local host = layout.house(state, p)
   local L = layout.of(host)
@@ -238,11 +269,14 @@ function M.can_place(state, p, def, d, x, z, turn, skip)
     local ex = extras(host, skip and skip.placed)
     local trial = L
     if def.builtin and def.id then
-      trial = layout.preview(host, def.id, { deck = d, x = x, z = z, turn = turn, w = def.size[1], d = def.size[2] })
-      ok, why = walkgrid.stations_ok(trial, ex)
+      local key = string.format("B%s|%d|%.4f|%.4f|%s|%.4f|%.4f|", tostring(def.id), d, x, z, tostring(turn), w, dd) .. box_key(ex)
+      ok, why = reach_ok(L, key, function()
+        trial = layout.preview(host, def.id, { deck = d, x = x, z = z, turn = turn, w = def.size[1], d = def.size[2] })
+        return walkgrid.stations_ok(trial, ex)
+      end)
     else
       ex[#ex + 1] = { deck = d, box = fp }
-      ok, why = walkgrid.stations_ok(L, ex)
+      ok, why = reach_ok(L, "P|" .. box_key(ex), function() return walkgrid.stations_ok(L, ex) end)
     end
     if not ok then return false, why or "keep the way clear" end
   end
