@@ -201,9 +201,28 @@ function M.vertical(L, grids, d, i)
   return out
 end
 
+-- grids and stair portals depend only on the layout when there are no extra
+-- solids, so path() reuses them per layout table (layout.of keeps one table
+-- per layout revision). Pets path several times a second; rebuilding the
+-- raster each time made one pet cost about 8x the whole sim.
+local prepared = setmetatable({}, { __mode = "k" })
+local function prepare(L, extra)
+  if extra ~= nil then
+    local grids = M.build(L, extra)
+    return grids, all_portals(L, grids)
+  end
+  local c = prepared[L]
+  if not c then
+    local grids = M.build(L)
+    c = { grids = grids, portals = all_portals(L, grids) }
+    prepared[L] = c
+  end
+  return c.grids, c.portals
+end
+
 -- flood from a hull-local point on a deck; returns a set of reached keys "d:i"
-function M.flood(L, extra, src)
-  local grids = M.build(L, extra)
+function M.flood(L, extra, src, grids, portals)
+  if not grids then grids = M.build(L, extra) end
   local seen, q, head = {}, {}, 1
   local function push(d, i)
     local k = d .. ":" .. i
@@ -220,7 +239,7 @@ function M.flood(L, extra, src)
       if i then push(s.deck, i) end
     end
   end
-  local portals = all_portals(L, grids)
+  portals = portals or all_portals(L, grids)
   while head <= #q do
     local d, i = q[head][1], q[head][2]
     head = head + 1
@@ -288,35 +307,12 @@ function M.stations_ok(L, extra)
   return true
 end
 
--- shortest path of points {x,y,z} between two hull-local positions, or nil
-function M.path(L, extra, from, to)
-  local src = { { deck = from.deck, x = from.x, z = from.z } }
-  local seen, grids = M.flood(L, extra, src)
-  local g = grids[to.deck]
-  if not g then return nil end
-  local goal = M.cell_of(g, to.x, to.z)
-  if not goal or not seen[to.deck .. ":" .. goal] then
-    -- nearest reached cell to the target
-    local best, bd
-    for k in pairs(seen) do
-      local d, i = k:match("^(%d+):(%d+)$")
-      d, i = tonumber(d), tonumber(i)
-      if d == to.deck then
-        local ix = ((i - 1) % g.n) + 1
-        local iz = math.floor((i - 1) / g.n) + 1
-        local x, z = M.pos_of(g, ix, iz)
-        local dd = (x - to.x) ^ 2 + (z - to.z) ^ 2
-        if not bd or dd < bd then best, bd = i, dd end
-      end
-    end
-    goal = best
-  end
-  if not goal then return nil end
-  -- BFS parents were not stored; re-walk a parent BFS just for this path
+
+-- BFS with parents from `from` to cell `goal` on deck to.deck; path or nil
+local function walk(grids, portals, from, to, goal)
   local parent, q, head = {}, { { from.deck, M.cell_of(grids[from.deck], from.x, from.z) } }, 1
   if not q[1][2] then return nil end
   parent[from.deck .. ":" .. q[1][2]] = false
-  local portals = all_portals(L, grids)
   local found
   while head <= #q do
     local d, i = q[head][1], q[head][2]
@@ -347,6 +343,43 @@ function M.path(L, extra, from, to)
     d, i = p[1], p[2]
   end
   return path
+end
+
+-- shortest path of points {x,y,z} between two hull-local positions, or nil
+function M.path(L, extra, from, to)
+  local grids, portals = prepare(L, extra)
+  local g = grids[to.deck]
+  if not g then return nil end
+  if not grids[from.deck] then return nil end
+  local goal = M.cell_of(g, to.x, to.z)
+  -- common case: the target cell itself is reachable; the parent BFS alone
+  -- finds it (same search order, so the same path as the flood-first route)
+  local fg = grids[from.deck]
+  local fi = M.cell_of(fg, from.x, from.z)
+  if goal and g.open[goal] and fi and fg.open[fi] then
+    local path = walk(grids, portals, from, to, goal)
+    if path then return path end
+  end
+  local src = { { deck = from.deck, x = from.x, z = from.z } }
+  local seen = M.flood(L, extra, src, grids, portals)
+  if not goal or not seen[to.deck .. ":" .. goal] then
+    -- nearest reached cell to the target
+    local best, bd
+    for k in pairs(seen) do
+      local d, i = k:match("^(%d+):(%d+)$")
+      d, i = tonumber(d), tonumber(i)
+      if d == to.deck then
+        local ix = ((i - 1) % g.n) + 1
+        local iz = math.floor((i - 1) / g.n) + 1
+        local x, z = M.pos_of(g, ix, iz)
+        local dd = (x - to.x) ^ 2 + (z - to.z) ^ 2
+        if not bd or dd < bd then best, bd = i, dd end
+      end
+    end
+    goal = best
+  end
+  if not goal then return nil end
+  return walk(grids, portals, from, to, goal)
 end
 
 return M
