@@ -124,8 +124,8 @@ M.WONDERS = {
   tide = { name = "a city floating in a storm's eye", lead = "haven" },
   verdant = { name = "a tree moon seeding drifting pods", lead = "haven" },
 }
-M.WONDER_DIST = 2600   -- m from the arrival point
-M.WONDER_SIZE = 450    -- m: the wonder's scale
+M.WONDER_DIST = 1500   -- m from the arrival point
+M.WONDER_SIZE = 380    -- m: the wonder's scale
 
 -- wonder(state[, sid]) -> { kind, name, pos, size, seed, bearing } or nil
 function M.wonder(state, sid)
@@ -140,7 +140,7 @@ function M.wonder(state, sid)
   local sm = saucer.math
   local base = sm.atan2(tp[1] - a[1], tp[3] - a[3])
   local b = base + (h01(sd, 1) < 0.5 and -1 or 1) * (1.7 + 0.5 * h01(sd, 2))
-  local pos = { a[1] + sm.sin(b) * M.WONDER_DIST, a[2] + 450 + 300 * h01(sd, 3), a[3] + sm.cos(b) * M.WONDER_DIST }
+  local pos = { a[1] + sm.sin(b) * M.WONDER_DIST, a[2] + 380 + 200 * h01(sd, 3), a[3] + sm.cos(b) * M.WONDER_DIST }
   return { kind = s.wonder, name = M.WONDERS[s.wonder].name, pos = pos, size = M.WONDER_SIZE, seed = sd, bearing = b }
 end
 

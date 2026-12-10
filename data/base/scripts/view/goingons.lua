@@ -207,6 +207,10 @@ function M.wonder_pose(w, t, eye)
   end
   local function mesh(name, pos, size, yaw, pitch, roll, tint)
     out[#out + 1] = { mesh = name, pos = pos, size = size, yaw = yaw or 0, pitch = pitch or 0, roll = roll or 0, tint = tint }
+    -- a self-lit glaze over the body: the space fog swallows a lit surface kilometres off, a ghost glaze reads
+    local g = tint or { 1, 1, 1, 1 }
+    out[#out + 1] = { mesh = name, pos = pos, size = size * 1.01, yaw = yaw or 0, pitch = pitch or 0, roll = roll or 0, ghost = true,
+                      tint = { math.min(1, g[1]), math.min(1, g[2]), math.min(1, g[3]), tint and 0.55 or 0.3 } }
   end
   if k == "ember" then
     mesh("globe", c, s * 0.55, 0, 0, 0, { 1.6, 0.6, 0.2, 1 })
@@ -271,7 +275,7 @@ function M.wonder_pose(w, t, eye)
       local rr = s * (0.5 + 0.35 * i)
       mesh("globe", P(c, sm.cos(a) * rr, 0, sm.sin(a) * rr), s * (0.07 + 0.03 * i), 0, 0, 0,
         ({ { 0.4, 0.7, 1, 1 }, { 1, 0.5, 0.4, 1 }, { 0.6, 1, 0.6, 1 } })[i])
-      out[#out + 1] = { ring = true, pos = c, size = rr, tint = { 1, 1, 1, 0.18 } }
+      out[#out + 1] = { ring = true, pos = c, size = rr, tint = { 1, 1, 1, 0.45 } }
     end
   elseif k == "tide" then
     for i = 0, 2 do
@@ -299,8 +303,17 @@ function M.wonder_pose(w, t, eye)
       mesh("sac", P(c, sm.sin(b + math.pi) * d, sm.sin(t * 0.3 + i) * 20, sm.cos(b + math.pi) * d), s * 0.04)
     end
   end
+  -- every wonder wears two slow halos in its aspect's hue: rings read through the space fog kilometres off
+  local hue = M.HUE[k] or { 1, 1, 1 }
+  out[#out + 1] = { ring = true, pos = c, size = s * 1.35, yaw = t * 0.03, pitch = 0.35 + 0.1 * sm.sin(t * 0.05),
+                    tint = { hue[1], hue[2], hue[3], 0.7 } }
+  out[#out + 1] = { ring = true, pos = c, size = s * 1.7, yaw = -t * 0.02, pitch = -0.25, roll = 0.4,
+                    tint = { hue[1], hue[2], hue[3], 0.45 } }
   return out
 end
+M.HUE = { ember = { 1, 0.5, 0.15 }, stone = { 1, 0.75, 0.45 }, weight = { 1, 0.8, 0.4 }, hush = { 0.6, 0.7, 1 },
+          frost = { 0.6, 0.9, 1 }, prism = { 0.85, 0.95, 1 }, abstract = { 1, 0.9, 0.5 }, tide = { 0.5, 0.75, 1 },
+          verdant = { 0.5, 1, 0.45 } }
 
 local function draw_parts(v, A, parts, palette)
   local ms = meshes()
@@ -308,11 +321,12 @@ local function draw_parts(v, A, parts, palette)
   for _, o in ipairs(parts) do
     if o.mesh then
       v:mesh(ms[o.mesh], { pos = o.pos, scale = o.size, yaw = o.yaw or 0, pitch = o.pitch or 0, roll = o.roll or 0,
-                           tint = o.tint, palette = palette })
+                           tint = o.tint, palette = palette, ghost = o.ghost })
     elseif o.dark then
       spr.shade(v, A, o.pos, o.size, o.alpha)
     elseif o.ring then
-      v:mesh(ms.ring, { pos = o.pos, scale = o.size, yaw = o.yaw or 0, pitch = o.pitch or 0, ghost = true, tint = o.tint })
+      v:mesh(ms.ring, { pos = o.pos, scale = o.size, yaw = o.yaw or 0, pitch = o.pitch or 0, roll = o.roll or 0, ghost = true,
+                        tint = o.tint })
     else
       spr.draw(v, A, o.form, o.pos, o.size, { palette = palette, tint = o.tint })
     end

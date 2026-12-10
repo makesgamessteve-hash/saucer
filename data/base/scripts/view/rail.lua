@@ -223,6 +223,12 @@ function M.status_lines(state, p, cols)
   for _, b in ipairs(state and require("sim.buffs").list(state, p) or {}) do
     add(string.format("%s %d:%02d", b.name:upper(), b.left // 60, (b.left % 60) // 1), GREEN)
   end
+  -- add-wonders-coop: a co-op player's role, and a Navigator's job in progress
+  if state and #(state.players or {}) > 1 and (p.index or 1) > 1 then
+    local j = require("sim.crew").job(state, p)
+    if j then add(string.format("NAV %s %d%%", j.kind == "resolve" and "RESOLVE" or "TUNE", math.floor((1 - j.left / j.total) * 100)), CYAN)
+    else add("NAVIGATOR: ANNEX", CYAN) end
+  end
   if state and state.hardcore then add("HARDCORE", RED) end
   return out
 end
