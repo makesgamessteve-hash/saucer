@@ -64,4 +64,11 @@ for i, id in ipairs(ASPECTS) do
     shoot(string.format("%02d_%s", i, id))
   end
 end
+-- the star map from the last system: SYSTEMS title, one-line Here, reach ring, dots
+free = nil
+local p = get()
+require("sim.panel").open(p, "map")
+T.wait(5)
+T.screenshot(D .. "90_map.png")
+T.wait(2)
 print("ASPECT done")
