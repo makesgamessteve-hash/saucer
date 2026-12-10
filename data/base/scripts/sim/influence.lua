@@ -33,7 +33,7 @@ local function pick_key(rng, t)
 end
 
 -- cohort(seed, k) -> list of { num, social, tech, bearing }; cohort 0 reads the roster, later cohorts draw their own
--- traits (Phase 7 gives them full civs through the roster pipeline)
+-- traits from their own civs (add-civ-cohorts: sim/civs.lua M.cohort)
 local cohorts = { seed = nil }
 function M.cohort(seed, k)
   if cohorts.seed ~= seed then cohorts = { seed = seed } end
@@ -46,12 +46,10 @@ function M.cohort(seed, k)
     local num = M.civ_number(k, m)
     local rng = saucer.rng.new(saucer.seed_child(seed, "plane_civ", num))
     local social, tech
-    if k == 0 then
-      local ax = roster[m].axes or {}
-      social, tech = ax.social or "council", ax.tech or roster[m].domains[1]
-    else
-      social, tech = pick_key(rng, T.axes.social), pick_key(rng, T.axes.tech)
-    end
+    -- add-civ-cohorts: a later cohort's zones take the shape of its own civs' axes (sim/civs.lua cohort)
+    local rc = k == 0 and roster[m] or civs.cohort(seed, k)[m]
+    local ax = rc.axes or {}
+    social, tech = ax.social or "council", ax.tech or rc.domains[1]
     c[m] = { num = num, social = social, tech = tech, bearing = rng:float() * TAU }
   end
   cohorts[k] = c

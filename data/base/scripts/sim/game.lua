@@ -481,6 +481,16 @@ function M.enter_sector(state, to, tow)
     if found > 0 then msg(state, p, string.format("Star map: %d new system%s in sight", found, found == 1 and "" or "s")) end
     local hz = aspects.hazard(state.seed, to)
     if hz then msg(state, p, aspects.describe(hz)) end
+    -- add-civ-cohorts: crossing the Veil, and the first civ of a far cohort
+    if info.veil then msg(state, p, "You cross the Veil: every aspect blurs here, and wonders come twice as often.") end
+    if info.plane and first_visit then
+      for _, ci in ipairs(info.civs or {}) do
+        local cv = civs.get(state.seed, ci)
+        if cv and cv.cohort then
+          msg(state, p, string.format("The %s built here: a %s cohort, older and stranger than anything nearer Home.", cv.name, cv.look))
+        end
+      end
+    end
     if info.heart and mystery.active(state.mystery) then msg(state, p, "The Heart site looms ahead. Its core waits for the Heart Key.") end
     -- add-havens-debt: a Haven, its Drift Gleaning and a wonder's aspect part
     if tow then msg(state, p, string.format("TOWED to the Haven %s: the trader there repairs you; pay your debt by selling.", info.name)) end

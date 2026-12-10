@@ -81,6 +81,35 @@ local function ring(v, cx, cy, r, col)
   end
 end
 
+-- the Veil bands in view: each veil ring's inner and outer edge as a circle round Home, every dot a different
+-- aspect hue, slowly turning -> how many bands drew
+function M.veil_bands(v, state, focus, cx, cy, k, ly)
+  local plane = require("sim.plane")
+  local e = plane.tune().veil_every
+  local hx, hy = cx - focus.x * k, cy + focus.y * k
+  local df = saucer.math.sqrt(focus.x * focus.x + focus.y * focus.y)
+  local n = 0
+  for m = 1, 8 do
+    local rg = e * m
+    local r0, r1 = 8 * rg * rg, 8 * (rg + 1) * (rg + 1)
+    if r1 >= df - ly * 1.5 and r0 <= df + ly * 1.5 then
+      for _, r in ipairs({ r0, r1 }) do
+        local px = r * k
+        local steps = math.min(2400, math.max(64, math.floor(px * 0.8)))
+        local turn = (state.tick or 0) * 0.0005
+        for q = 0, steps - 1 do
+          local a = q * saucer.math.tau / steps + turn
+          local dx, dy = saucer.math.cos(a) * px, saucer.math.sin(a) * px
+          local col = M.ASPECT[q % #M.ASPECT + 1]
+          v:rect(hx + dx - 1, hy - dy - 1, 2, 2, { col[1], col[2], col[3], 0.8 })
+        end
+      end
+      n = n + 1
+    end
+  end
+  return n
+end
+
 -- draw(v, state, x, y, w, h, viewer): the star map of the plane: every revealed system round the focus (the
 -- panel cursor), coloured by aspect, the viewer's Fold Core reach round where the party is, leads, the jump being
 -- voted on and the party
@@ -102,6 +131,8 @@ function M.draw(v, state, x, y, w, h, viewer)
   local core = galaxy.core(viewer or {})
   local hp = at(here)
   ring(v, hp[1], hp[2], core.reach * k, { 0.35, 0.85, 0.6, 1 })
+  -- add-civ-cohorts: the Veil bands (rings 7, 14, 21 ...) round Home, dotted in the nine aspect hues
+  M.veil_bands(v, state, focus, cx, cy, k, zoom.ly)
   -- every revealed system in view
   local C = plane.tune().cell
   local span = zoom.ly + C

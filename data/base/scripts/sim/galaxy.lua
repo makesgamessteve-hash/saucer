@@ -504,8 +504,8 @@ function M.rows(state, p, ctx)
   local here = M.sector(state.seed, cur)
   local asp = here.aspect and plane.aspect_list()[here.aspect].name or "Commons"
   -- (short enough for one panel line: R ring, d danger, T Fold Core tier and its reach)
-  local rows = { { text = string.format("Here: %s R%d %s d%d T%d %dly%s", here.name,
-    here.ring or 0, asp, here.danger, p.fold_tier or 1, core.reach,
+  local rows = { { text = string.format("Here: %s R%d %s%s d%d T%d %dly%s", here.name,
+    here.ring or 0, asp, here.veil and " VEIL" or "", here.danger, p.fold_tier or 1, core.reach,
     here.haven and (require("sim.haven").lit(state, cur) and " HAVEN*" or " HAVEN") or ""), enabled = false,
     hint = string.format("Fold Core T%d: %d ly a jump, %d CHG", p.fold_tier or 1, core.reach, core.charge) } }
   -- add-aspects: a plane system's mild hazard, said where you choose the next jump
@@ -543,6 +543,7 @@ function M.rows(state, p, ctx)
     if require("sim.atlas").visited(state, s) then tags[#tags + 1] = "visited" end
     if s.haven then tags[#tags + 1] = require("sim.haven").lit(state, s.id) and "HAVEN*" or "HAVEN" end -- add-havens-debt
     if s.wonder and require("sim.atlas").revealed(state, s) then tags[#tags + 1] = "WONDER" end -- add-wonders-coop
+    if s.veil then tags[#tags + 1] = "VEIL" end -- add-civ-cohorts
     if require("sim.crew").next_hop(state) == s.id then table.insert(tags, 1, "ROUTE") end
     local names = {}
     for _, ci in ipairs(s.civs) do names[#names + 1] = civs.get(state.seed, ci).name end

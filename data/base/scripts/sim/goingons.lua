@@ -36,6 +36,7 @@ M.NAMES = {
   sacs = "breathing sacs on the hull", shadows = "shadows that are gone when you come near",
   halos = "halos rising off the station", watchers = "great eyes turning to watch you",
   double_orbit = "two rings of lights orbiting against each other",
+  veil = "the Veil's curtains in every aspect's hue",
 }
 M.RANGE = 3000      -- m from a going-on's anchor inside which the Lookout can log it
 
@@ -67,6 +68,8 @@ function M.of(seed, sid)
   out[#out + 1] = { kind = ak, anchor = "station", seed = M.seed_of(seed, sid, 1) }
   local fk = M.FATE[fate_of(seed, s) or ""]
   if fk then out[#out + 1] = { kind = fk, anchor = "station", seed = M.seed_of(seed, sid, 2) } end
+  -- add-civ-cohorts: a Veil system shimmers with every aspect's hue at once
+  if s.veil then out[#out + 1] = { kind = "veil", anchor = "station", seed = M.seed_of(seed, sid, 4) } end
   for _, g in ipairs(out) do g.name = M.NAMES[g.kind] end
   return out
 end

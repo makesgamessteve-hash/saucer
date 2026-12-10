@@ -141,7 +141,9 @@ describe("seeded pieces", function()
     local vy = decorgen.relic_piece(site)
     expect(vy.set).to_be("vyrr")
     expect(decorgen.signature(decorgen.def(vy.id))).to_be(decorgen.signature(vy))
-    local odd = { relic = true, seed = 5, civ = 999 }
+    -- (add-civ-cohorts: 999 is now a real far-cohort civ, 62 * 16 + 7; 992 = 62 * 16 + 0 is no civ at all)
+    expect(decorgen.relic_piece({ relic = true, seed = 5, civ = 999 }).set).to_be(civs.get(42, 999).id)
+    local odd = { relic = true, seed = 5, civ = 992 }
     expect(decorgen.relic_piece(odd).set).to_be("velari")
   end)
 end)

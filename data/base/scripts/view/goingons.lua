@@ -181,6 +181,23 @@ function M.pose(k, c, r, sd, t, eye)
       local blink = (t + i * 3.7) % 9 < 0.25 and 0.15 or 1
       mesh("eye", pos, 40 * u, yaw, pitch, 0, { blink, blink, blink, 1 })
     end
+  elseif k == "veil" then
+    -- add-civ-cohorts: curtains in all nine aspect hues, slowly folding round the station, and rings drifting up
+    local hues = require("view.map").ASPECT
+    for i = 0, 26 do
+      local a = i / 27 * sm.tau + t * 0.02
+      local hue = hues[i % #hues + 1]
+      local sway = sm.sin(t * 0.25 + i * 0.9) * r * 0.2
+      local g = 0.5 + 0.5 * sm.sin(t * 0.4 + i * 0.6)
+      bb("slit", P(c, sm.cos(a) * (R * 1.6 + sway), r * (0.6 + 0.5 * sm.sin(i * 1.3)), sm.sin(a) * (R * 1.6 + sway)), r * 0.8,
+        { hue[1], hue[2], hue[3], 0.25 + 0.35 * g })
+    end
+    for i = 0, 2 do
+      local q = ((t * 0.03 + i / 3) % 1)
+      local hue = hues[(i * 3 + math.floor(t * 0.1)) % #hues + 1]
+      out[#out + 1] = { ring = true, pos = P(c, 0, -r * 0.5 + q * r * 2.5, 0), size = R * (1.6 + 0.4 * q), yaw = t * 0.05,
+                        tint = { hue[1] * 2, hue[2] * 2, hue[3] * 2, 0.6 * (1 - q) } }
+    end
   elseif k == "double_orbit" then
     for i = 0, 9 do
       local a = i / 10 * sm.tau + t * 0.12
@@ -208,9 +225,10 @@ function M.wonder_pose(w, t, eye)
   local function mesh(name, pos, size, yaw, pitch, roll, tint)
     out[#out + 1] = { mesh = name, pos = pos, size = size, yaw = yaw or 0, pitch = pitch or 0, roll = roll or 0, tint = tint }
     -- a self-lit glaze over the body: the space fog swallows a lit surface kilometres off, a ghost glaze reads
-    local g = tint or { 1, 1, 1, 1 }
+    -- (add-civ-cohorts: over-bright in the wonder's hue, so the fog's grey cannot wash it out)
+    local g = tint or M.HUE[k] or { 1, 1, 1, 1 }
     out[#out + 1] = { mesh = name, pos = pos, size = size * 1.01, yaw = yaw or 0, pitch = pitch or 0, roll = roll or 0, ghost = true,
-                      tint = { math.min(1, g[1]), math.min(1, g[2]), math.min(1, g[3]), tint and 0.55 or 0.3 } }
+                      tint = { g[1] * M.GLOW, g[2] * M.GLOW, g[3] * M.GLOW, tint and 0.7 or 0.45 } }
   end
   if k == "ember" then
     mesh("globe", c, s * 0.55, 0, 0, 0, { 1.6, 0.6, 0.2, 1 })
@@ -250,13 +268,13 @@ function M.wonder_pose(w, t, eye)
     end
     bb("flare", P(c, 0, s * 0.55, 0), s * 0.3 * (0.6 + 0.4 * sm.sin(t * 0.8)), { 0.7, 0.8, 1, 0.9 })
   elseif k == "frost" then
-    mesh("ice", c, s * 1.2, h01(sd, 1) * sm.tau, 0.05)
+    mesh("ice", c, s * 1.2, h01(sd, 1) * sm.tau, 0.05, 0, { 0.7, 1.3, 1.8, 1 })
     for i = 0, 6 do
       local x, z = (h01(sd, i + 2) - 0.5) * s * 1.6, (h01(sd, i + 12) - 0.5) * s * 1.6
       mesh("hull", P(c, x, s * 0.05, z), s * (0.18 + 0.1 * h01(sd, i + 30)), h01(sd, i + 40) * sm.tau, 0.3 * (h01(sd, i) - 0.5),
         0.5 * (h01(sd, i + 50) - 0.5))
     end
-    bb("flare", c, s * 1.5, { 0.6, 0.85, 1, 0.25 })
+    bb("flare", c, s * 1.5, { 0.45, 0.85, 1, 0.7 })
   elseif k == "prism" then
     mesh("crystal", c, s * 0.6, t * 0.04, 0, 0)
     for i = 0, 3 do
@@ -268,14 +286,15 @@ function M.wonder_pose(w, t, eye)
     end
     bb("flare", c, s * 1.2, { 0.8, 0.9, 1, 0.6 })
   elseif k == "abstract" then
-    mesh("globe", c, s * 0.3, 0, 0, 0, { 1, 0.9, 0.5, 1 })
-    bb("flare", c, s * 0.9, { 1, 0.9, 0.5, 0.6 })
+    mesh("globe", c, s * 0.3, 0, 0, 0, { 2, 1.5, 0.35, 1 })
+    bb("flare", c, s * 0.9, { 1, 0.8, 0.3, 0.9 })
     for i = 1, 3 do
       local a = t * 0.12 / i + h01(sd, i) * sm.tau
       local rr = s * (0.5 + 0.35 * i)
       mesh("globe", P(c, sm.cos(a) * rr, 0, sm.sin(a) * rr), s * (0.07 + 0.03 * i), 0, 0, 0,
         ({ { 0.4, 0.7, 1, 1 }, { 1, 0.5, 0.4, 1 }, { 0.6, 1, 0.6, 1 } })[i])
-      out[#out + 1] = { ring = true, pos = c, size = rr, tint = { 1, 1, 1, 0.45 } }
+      local oc = ({ { 0.4, 0.7, 1 }, { 1, 0.5, 0.4 }, { 0.6, 1, 0.6 } })[i]
+      out[#out + 1] = { ring = true, pos = c, size = rr, tint = { oc[1] * M.GLOW, oc[2] * M.GLOW, oc[3] * M.GLOW, 0.75 } }
     end
   elseif k == "tide" then
     for i = 0, 2 do
@@ -305,14 +324,18 @@ function M.wonder_pose(w, t, eye)
   end
   -- every wonder wears two slow halos in its aspect's hue: rings read through the space fog kilometres off
   local hue = M.HUE[k] or { 1, 1, 1 }
+  local G = M.GLOW
   out[#out + 1] = { ring = true, pos = c, size = s * 1.35, yaw = t * 0.03, pitch = 0.35 + 0.1 * sm.sin(t * 0.05),
-                    tint = { hue[1], hue[2], hue[3], 0.7 } }
+                    tint = { hue[1] * G, hue[2] * G, hue[3] * G, 0.9 } }
   out[#out + 1] = { ring = true, pos = c, size = s * 1.7, yaw = -t * 0.02, pitch = -0.25, roll = 0.4,
-                    tint = { hue[1], hue[2], hue[3], 0.45 } }
+                    tint = { hue[1] * G, hue[2] * G, hue[3] * G, 0.7 } }
+  -- and a soft hue-tinted glow at its heart, on the near side
+  bb("flare", c, s * 1.8, { hue[1], hue[2], hue[3], 0.75 })
   return out
 end
+M.GLOW = 2.6 -- add-civ-cohorts: how far over white a wonder's glaze and halos go (the fog greys anything dimmer)
 M.HUE = { ember = { 1, 0.5, 0.15 }, stone = { 1, 0.75, 0.45 }, weight = { 1, 0.8, 0.4 }, hush = { 0.6, 0.7, 1 },
-          frost = { 0.6, 0.9, 1 }, prism = { 0.85, 0.95, 1 }, abstract = { 1, 0.9, 0.5 }, tide = { 0.5, 0.75, 1 },
+          frost = { 0.6, 0.9, 1 }, prism = { 0.75, 0.55, 1 }, abstract = { 1, 0.75, 0.25 }, tide = { 0.5, 0.75, 1 },
           verdant = { 0.5, 1, 0.45 } }
 
 local function draw_parts(v, A, parts, palette)

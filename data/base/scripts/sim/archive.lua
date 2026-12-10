@@ -140,7 +140,13 @@ end
 -- panel rows: one line per civ met (percent and traits), then Close
 function M.rows(state, p)
   local rows = {}
-  for _, civ in ipairs(civs.universe(state.seed)) do
+  -- add-civ-cohorts: the roster, then any far-cohort civ met (its id names its index)
+  local list = {}
+  for _, civ in ipairs(civs.universe(state.seed)) do list[#list + 1] = civ end
+  for id in saucer.util.sorted_pairs(p.met or {}) do
+    if type(id) == "string" and id:match("_c%d+$") then list[#list + 1] = civs.by_id(state.seed, id) end
+  end
+  for _, civ in ipairs(list) do
     if (p.met or {})[civ.id] then
       local pct = M.percent(state, p, civ.id)
       local cat = M.catalog(civ)
