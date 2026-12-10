@@ -1,0 +1,345 @@
+:root {
+  --bg: #0c0a08;
+  --ink: #f6f0e6;
+  --dim: #cbbba6;
+  --line: #4a3e32;
+  --panel: #1c1814;
+  --brass: #e4b15a;
+  --brass-ink: #24180c;
+  --danger: #e15b3a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Georgia, "Iowan Old Style", Palatino, "Palatino Linotype", serif;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+}
+
+#view {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  background: var(--bg);
+}
+
+body.is-live #view { cursor: none; }
+
+#vignette,
+#hurt {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#vignette {
+  background: radial-gradient(circle at center, transparent 70%, rgba(0, 0, 0, 0.2) 100%);
+}
+
+#hurt {
+  background: radial-gradient(circle at center, transparent 42%, rgba(150, 24, 16, 0.55) 100%);
+  opacity: 0;
+}
+
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#hud[hidden],
+#hint[hidden],
+#banner[hidden],
+#paused[hidden],
+#card[hidden] { display: none !important; }
+
+#status,
+#seedbox,
+#gun {
+  position: absolute;
+  background: rgba(16, 13, 11, 0.9);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+#status {
+  top: 14px;
+  left: 14px;
+  min-width: 220px;
+  padding: 10px 12px 8px;
+  border-left: 3px solid var(--brass);
+}
+
+#seedbox {
+  top: 14px;
+  right: 14px;
+  padding: 8px 12px;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 14px;
+}
+
+.k {
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-right: 8px;
+}
+
+.row {
+  margin-top: 4px;
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  font-size: 15px;
+}
+
+.row b, #seedbox b, #hp-num {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.hp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bar {
+  flex: 1;
+  height: 12px;
+  background: #2a241c;
+  border: 1px solid #5a4c3c;
+  min-width: 96px;
+}
+
+.bar.thin { height: 8px; min-width: 0; }
+
+#hp-fill, #feed-fill {
+  height: 100%;
+  width: 100%;
+  background: var(--brass);
+}
+
+#hp-num {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 14px;
+  width: 2.4em;
+  text-align: right;
+}
+
+#gun {
+  left: 14px;
+  bottom: 58px;
+  width: min(380px, calc(100vw - 28px));
+  padding: 12px 14px 10px;
+  border-left: 3px solid var(--brass);
+}
+
+#gun-name {
+  font-size: 26px;
+  line-height: 1.1;
+  font-weight: 700;
+}
+
+#gun-stats {
+  margin-top: 6px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #f3eadc;
+}
+
+#gun-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+  min-height: 22px;
+}
+
+.chip {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 7px;
+  border: 1px solid currentColor;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+#gun-feed {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+#feed-label {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+  min-width: 5.5em;
+}
+
+#hint {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: min(640px, calc(100vw - 28px));
+  padding: 8px 12px;
+  background: rgba(12, 10, 8, 0.82);
+  border: 1px solid rgba(228, 177, 90, 0.4);
+  color: var(--ink);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+}
+
+#banner {
+  position: absolute;
+  top: 16%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  background: rgba(12, 10, 8, 0.82);
+  border: 1px solid rgba(228, 177, 90, 0.45);
+  padding: 8px 16px 10px;
+  text-shadow: 0 2px 0 #000;
+}
+
+#banner-title {
+  font-size: clamp(32px, 5vw, 48px);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+#banner-sub {
+  margin-top: 4px;
+  color: var(--brass);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 15px;
+}
+
+#paused {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 12px 22px;
+  background: rgba(12, 10, 8, 0.88);
+  border: 1px solid var(--brass);
+  font-size: 28px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+#card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 7, 6, 0.5);
+  margin: 0;
+}
+
+.panel {
+  width: min(460px, calc(100% - 32px));
+  background: var(--panel);
+  border: 1px solid var(--line);
+  padding: 28px 26px 22px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.5);
+}
+
+h1, h2 {
+  margin: 0 0 12px;
+  font-size: clamp(42px, 8vw, 64px);
+  line-height: 0.92;
+  letter-spacing: 0.12em;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+#card-copy {
+  margin: 0 0 18px;
+  color: var(--dim);
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 14px;
+  color: var(--dim);
+}
+
+input {
+  background: #100e0c;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  font: 16px ui-monospace, Menlo, Consolas, monospace;
+  padding: 8px 10px;
+  width: 10em;
+}
+
+input:focus-visible {
+  outline: 2px solid var(--brass);
+  outline-offset: 2px;
+}
+
+button {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  background: var(--brass);
+  color: var(--brass-ink);
+  border: none;
+  font: 700 20px Georgia, Palatino, serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 14px 18px;
+  cursor: pointer;
+}
+
+button:hover { filter: brightness(1.08); }
+button:active { transform: translateY(1px); }
+button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.fine {
+  margin: 14px 0 0;
+  color: var(--dim);
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+@media (max-width: 860px) {
+  #hint {
+    top: 108px;
+    bottom: auto;
+  }
+  #gun { bottom: 12px; }
+}
