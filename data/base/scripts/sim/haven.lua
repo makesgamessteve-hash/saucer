@@ -57,6 +57,9 @@ function M.jump_charge(state, p, to)
   if state.relays and (M.lit(state, from) or M.lit(state, to)) then
     c = math.floor(c * (1 - (g.tune().relay_discount or 0)) + 0.5)
   end
+  -- add-wonders-coop: a Navigator's tune
+  local k = require("sim.crew").discount(state, from)
+  if k > 0 then c = math.floor(c * (1 - k) + 0.5) end
   return c
 end
 

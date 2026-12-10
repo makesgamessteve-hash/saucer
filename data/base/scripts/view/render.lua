@@ -1434,6 +1434,8 @@ function M.render(v, state, alpha)
   if set then settingsv.rocks(v, A, cam, set, lit.star) end
   -- add-huge-stations: every trader's station, a kilometre-scale megastructure (view/stationhull.lua)
   require("view.stationhull").draw(v, A, state, cam, state.tick + (alpha or 0))
+  -- add-wonders-coop: the system's going-ons, its wonder and a Haven's light (render only)
+  require("view.goingons").draw(v, A, state, cam, (state.tick + (alpha or 0)) / 60)
   require("view.dock").draw(v, A, state, cam)
   M.draw_sentries(v, A, state, p)
   -- add-on-foot-excursions: shutters, hand-locks, grid consoles, Delicate finds

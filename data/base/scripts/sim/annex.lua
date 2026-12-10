@@ -97,7 +97,17 @@ end
 function M.room_of(p, bay)
   local a = p and p.home and p.home.annex
   local rooms = a and a.rooms
-  return rooms and rooms[bay] or nil
+  -- add-wonders-coop: players 2 to 4 have the Navigator's Observatory in their first bay until they fit another room
+  return rooms and rooms[bay] or require("sim.crew").free_room(p, bay)
+end
+
+-- every fitted room by bay, with the Navigator's free Observatory (read-only)
+function M.rooms_map(p)
+  local out = {}
+  for bay, id in pairs(M.progress(p).rooms or {}) do out[bay] = id end
+  local free = require("sim.crew").FREE_BAY
+  if not out[free] and require("sim.crew").free_room(p, free) then out[free] = "observatory" end
+  return out
 end
 
 function M.parse_bay(bay)
@@ -480,7 +490,7 @@ function M.allowed(host, x, z)
   local endz = (prog.segments or 1) * M.SEG
   if z >= 0 and z <= endz - R * 0.2 and math.abs(x) <= M.HALF - R then return true, "hall" end
   local keys = {}
-  for bay in pairs(prog.rooms or {}) do keys[#keys + 1] = bay end
+  for bay in pairs(M.rooms_map(host)) do keys[#keys + 1] = bay end
   table.sort(keys)
   for _, bay in ipairs(keys) do
     local box = M.room_box(host, bay)
@@ -702,7 +712,9 @@ function M.use_room(state, p, ctx)
     return true
   end
   if id == "observatory" then
-    return M.scan_lead(state, p, ctx)
+    -- add-wonders-coop: the Navigator's console (resolve past sight, plot routes, tune the Fold Core, scan for a lead)
+    require("sim.panel").open(p, "navigator", ctx)
+    return true
   end
   if id == "larder" then
     return M.use_larder(state, p, ctx)

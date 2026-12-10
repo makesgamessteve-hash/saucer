@@ -542,6 +542,8 @@ function M.rows(state, p, ctx)
     if ck then tags[#tags + 1] = "CITY:" .. ck:sub(6) end
     if require("sim.atlas").visited(state, s) then tags[#tags + 1] = "visited" end
     if s.haven then tags[#tags + 1] = require("sim.haven").lit(state, s.id) and "HAVEN*" or "HAVEN" end -- add-havens-debt
+    if s.wonder and require("sim.atlas").revealed(state, s) then tags[#tags + 1] = "WONDER" end -- add-wonders-coop
+    if require("sim.crew").next_hop(state) == s.id then table.insert(tags, 1, "ROUTE") end
     local names = {}
     for _, ci in ipairs(s.civs) do names[#names + 1] = civs.get(state.seed, ci).name end
     local ok = not j and e.d <= core.reach
@@ -565,6 +567,9 @@ function M.rows(state, p, ctx)
   if require("sim.heart").can_vote(state, p) then
     table.insert(rows, 2, { text = "Vote on an ending at the Heart", act = function(_, pl) require("sim.panel").open(pl, "heart") end })
   end
+  -- add-wonders-coop: the Lookout logs the going-ons in sight
+  local look = require("sim.crew").map_row(state, p, ctx)
+  if look then rows[#rows + 1] = look end
   -- the star map pans to the system under the cursor; this row steps its zoom (Reach, Region)
   local zoom = p.panel and p.panel.zoom or 1
   rows[#rows + 1] = { text = "Map zoom: " .. (M.ZOOMS[zoom] or M.ZOOMS[1]).name, act = function(_, pl)

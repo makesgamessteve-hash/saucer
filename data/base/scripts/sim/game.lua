@@ -486,6 +486,11 @@ function M.enter_sector(state, to, tow)
     if tow then msg(state, p, string.format("TOWED to the Haven %s: the trader there repairs you; pay your debt by selling.", info.name)) end
     if info.haven and not tow then msg(state, p, "A Haven: a safe dock, repairs, and a Relay beacon to light by docking.") end
     if to ~= 1 and first_visit then msg(state, p, "Drift Gleaning near arrival: free salvage, no sentries (beam it up).") end
+    -- add-wonders-coop: a wonder on the first arrival, and the lead it gives
+    local wd = first_visit and require("sim.goingons").wonder(state, to)
+    if wd then
+      msg(state, p, string.format("A wonder: %s. %s", wd.name, require("sim.goingons").lead(state, to) or ""))
+    end
     local part = first_visit and require("sim.haven").part_of(state.seed, to)
     if part then
       local it = items.stamp(p, part, 1, nil)
@@ -495,6 +500,7 @@ function M.enter_sector(state, to, tow)
     end
     fx(state, p, "grow")
   end
+  require("sim.crew").arrived(state, to) -- add-wonders-coop: the route's hop flown, the tune spent
   saucer.events.emit({ type = "fold_jump", to = to })
 end
 
@@ -1174,6 +1180,7 @@ end
 
 local function world_step(state, p, dt)
   local ship = p.ship
+  require("sim.crew").step(state, p, dt, ctx_fns) -- add-wonders-coop: Navigator jobs, the Gleaning's regrowth
   local site = M.site_at(ship.pos)
   if site ~= p.site then
     if p.site ~= 0 then excursion.left_site(state, p, p.site, ctx_fns) end
@@ -1285,7 +1292,8 @@ local function world_step(state, p, dt)
     end
     if p.last_bill then
       local b = p.last_bill
-      msg(state, p, (b.debt or 0) > 0 and string.format("Tow bill %d c: you paid %d c, %d c is tow debt (debt %d c; half of each sale repays it).",
+      -- add-wonders-coop: short enough for the two message lines (the full rule is on the STAT page)
+      msg(state, p, (b.debt or 0) > 0 and string.format("Tow bill %d c: paid %d c, %d c is tow debt (owe %d c; sales repay).",
         b.bill, b.paid, b.debt, p.debt or 0)
         or string.format("Tow bill: %d c for the fold-back at danger %d.", b.bill, galaxy.sector(state.seed, state.sector_id or 1).danger))
     end
