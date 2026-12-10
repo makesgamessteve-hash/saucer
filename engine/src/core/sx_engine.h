@@ -42,6 +42,8 @@ typedef struct sx_options {
   char screenshot[512];
   int64_t screenshot_tick;
   int restore_every_tick;
+  char hash_skip[256]; /* --hash-skip a,b: leave these top-level state keys out of the state hash (projection checks
+                          of a deliberate state change against an older recording) */
   int width, height;
   int coop;
   int split_keyboard; /* add-wider-dark: P2 on the right half of the keyboard */

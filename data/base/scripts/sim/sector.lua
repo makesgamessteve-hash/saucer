@@ -344,7 +344,7 @@ end
 function M.relic_siblings(seed, sid, ci)
   local g = require("sim.galaxy").generate(seed)
   local out = {}
-  for s = M.RELIC_FIRST, sid - 1 do
+  for s = M.RELIC_FIRST, math.min(sid - 1, #g.sectors) do -- plane systems: the legacy relics (Phase 3: neighbours)
     if g.sectors[s] and M.relic_of(seed, s, g.sectors[s]) == ci then
       out[#out + 1] = saucer.seed_child(seed, "relic_site", s)
     end

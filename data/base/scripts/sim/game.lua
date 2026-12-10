@@ -36,6 +36,8 @@ local visit = require("sim.visit")
 local excursion = require("sim.excursion")
 -- add-wider-dark
 local civs = require("sim.civs")
+local atlas = require("sim.atlas")
+local plane = require("sim.plane")
 local galaxy = require("sim.galaxy")
 local archive = require("sim.archive")
 local megacity = require("sim.citymega") -- add-alien-cities-2
@@ -329,7 +331,7 @@ function M.new_player(index, pos, yaw)
   return p
 end
 
-M.VERSION = 26 -- state version; saves made by a newer game are refused
+M.VERSION = 27 -- state version; saves made by a newer game are refused
 
 function M.init(state, ctx)
   require("sim.garden").reset_queue()
@@ -339,7 +341,7 @@ function M.init(state, ctx)
   require("sim.pets").reset_cache()
   M.state_ref = state
   local seed = ctx.seed
-  state.version = M.VERSION  -- v26: bedroom fold door and the Annex (add-fold-annex); v25: home layout overrides, edit mode, guest home-life (add-home-layout); v24: generated planets under body cities, concentric plans, shader-lit globes (add-generated-planets); v23: relic shape fixes; v21: styled relics use non-rectangular room-plan patterns (vary-relic-room-plans); v20: relics in far sectors, guarded, with their explored rooms and scans remembered (add-relic-stations, plan phase 8); v19: alien stations, bigger, move the trader, the far hangar and grow an alien wing inside (add-alien-stations); v18: realistic lighting (add-realistic-lighting); v17: suspicion meters, site alarms, guarded finds, cover, power cells, Spotters (add-strategic-sentries); v16: the fun fixes (add-fun-fixes); v15: megastructure stations move the trader and the far hangar (add-huge-stations); v14: landing gear, the hull hatch and the suit (add-dock-land-eva); v13: the run story (add-run-story); v12: sliding doors keep a goal and a hold timer (fix-bedroom-door); v11: seed-plus-diff saves (save format 3); v10: playtest recommendations (add-playtest-recs); v9: the wider dark (add-wider-dark); v8: on-foot excursions; v7: station visits
+  state.version = M.VERSION  -- v27: the endless plane under the game: plane sector ids, reach in light years, the atlas (plane-under-the-game); v26: bedroom fold door and the Annex (add-fold-annex); v25: home layout overrides, edit mode, guest home-life (add-home-layout); v24: generated planets under body cities, concentric plans, shader-lit globes (add-generated-planets); v23: relic shape fixes; v21: styled relics use non-rectangular room-plan patterns (vary-relic-room-plans); v20: relics in far sectors, guarded, with their explored rooms and scans remembered (add-relic-stations, plan phase 8); v19: alien stations, bigger, move the trader, the far hangar and grow an alien wing inside (add-alien-stations); v18: realistic lighting (add-realistic-lighting); v17: suspicion meters, site alarms, guarded finds, cover, power cells, Spotters (add-strategic-sentries); v16: the fun fixes (add-fun-fixes); v15: megastructure stations move the trader and the far hangar (add-huge-stations); v14: landing gear, the hull hatch and the suit (add-dock-land-eva); v13: the run story (add-run-story); v12: sliding doors keep a goal and a hold timer (fix-bedroom-door); v11: seed-plus-diff saves (save format 3); v10: playtest recommendations (add-playtest-recs); v9: the wider dark (add-wider-dark); v8: on-foot excursions; v7: station visits
   state.seed = seed
   state.tick = 0
   civs.use(seed)
@@ -383,6 +385,11 @@ function M.init(state, ctx)
   for i = 1, n do msg(state, state.players[i], "You wake up in your saucer. Press Use to get up.") end
   if ctx.hardcore then state.hardcore = true end
   requests.ensure(state)
+  -- endless plane (Phase 1): Home and everything within the party's reach are on the map from the start, and the
+  -- plane's hash joins the state, so peers whose plane differs (a mod, a version) desync at the first comparison
+  state.atlas = atlas.new()
+  atlas.reveal(state, 1)
+  state.plane_hash = plane.hash(seed)
   -- add-relic-stations: the debug entry adds the Vyrr relic and starts the party at its maw
   if ctx.relic_slice then relic.spawn_slice(state) end
 end
@@ -390,9 +397,8 @@ end
 -- add-wider-dark: (re)generate sector `sid` into state.sector and its
 -- derived data; sentries start fresh (as after a load)
 function M.load_sector(state, sid)
-  local g = galaxy.generate(state.seed)
   state.sector_id = sid
-  state.sector = sector.generate(state.seed, sid, g.sectors[sid])
+  state.sector = sector.generate(state.seed, sid, galaxy.sector(state.seed, sid))
   state.bolts = {}
   state.sentries = {}
   state.alarm = {}
@@ -415,7 +421,7 @@ function M.warm_jump(state, dt)
   if warm.key ~= key then warm.key, warm.sites, warm.done = key, false, false end
   if warm.done then return end
   if not warm.sites then
-    warm.sites = sector.generate(state.seed, j.to, galaxy.generate(state.seed).sectors[j.to]).sites
+    warm.sites = sector.generate(state.seed, j.to, galaxy.sector(state.seed, j.to)).sites
     return
   end
   local gen = require("sim.relicgen")
@@ -430,14 +436,16 @@ end
 function M.enter_sector(state, to)
   coop.undock_all(state, ctx_fns)
   galaxy.stash(state)
-  local g = galaxy.generate(state.seed)
-  local info = g.sectors[to]
+  local info = galaxy.sector(state.seed, to)
   local next_sector = sector.generate(state.seed, to, info)
   local fresh = { traders = trade.new_traders(next_sector), nests = {}, caches = {}, locks = {}, grids = {},
                   vault = to == 1 and { pos = vec.copy(next_sector.vault.pos), taken = false } or false,
                   decoys = {}, gifts = {}, lockdowns = {}, twins = {} }
   galaxy.unstash(state, to, fresh)
   M.load_sector(state, to)
+  -- endless plane: on the jump tick (a sim event, so every peer agrees) the atlas reveals every system within the
+  -- party's best reach plus the sight halo round the new system; those are what the next jump can pick from
+  local found = atlas.reveal(state, to)
   local n = #state.players
   for i, p in ipairs(state.players) do
     local ship = p.ship
@@ -455,6 +463,7 @@ function M.enter_sector(state, to)
     local names = {}
     for _, ci in ipairs(info.civs) do names[#names + 1] = civs.get(state.seed, ci).name end
     msg(state, p, string.format("Fold jump complete: %s, danger %d (%s)", info.name, info.danger, table.concat(names, ", ")))
+    if found > 0 then msg(state, p, string.format("Star map: %d new system%s in sight", found, found == 1 and "" or "s")) end
     if info.heart and mystery.active(state.mystery) then msg(state, p, "The Heart site looms ahead. Its core waits for the Heart Key.") end
     fx(state, p, "grow")
   end

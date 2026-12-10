@@ -336,6 +336,12 @@ if(SAUCER_BUILD_TESTS)
     # add-material-system: the material shading is render-only; every replay plays to the same hashes with it off
     add_test(NAME replay_${name}_materials_off COMMAND ${HL} --play ${r} --materials off WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endforeach()
+  # plane-under-the-game (VERSION 27): the VERSION 26 recordings still play to their hashes once the fields the
+  # endless plane added on purpose are projected out (atlas, plane_hash) and version reads 26: nothing else drifted
+  foreach(name slice_seed42 coop_seed42)
+    add_test(NAME replay_${name}_v26_projected COMMAND ${HL} --play tests/fixtures/replays/${name}_v26.srep
+             --materials off --hash-skip atlas,plane_hash,version=26 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  endforeach()
   # add-material-system: the golden shots need the windowed game, Xvfb and python3 (off by default, run locally)
   option(SAUCER_GOLDEN_SHOTS "add the material golden-shot test (needs the game build, xvfb-run, python3)" OFF)
   if(SAUCER_GOLDEN_SHOTS)

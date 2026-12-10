@@ -136,8 +136,7 @@ end
 
 -- the sector you are in (the old top-right line) -> text, colour (nil without a galaxy)
 function M.sector(state)
-  local g = require("sim.galaxy").generate(state.seed)
-  local here = g.sectors[state.sector_id or 1]
+  local here = require("sim.galaxy").sector(state.seed, state.sector_id or 1)
   if not here then return nil end
   return here.name:upper(), here.heart and { 1, 0.45, 0.65, 1 } or DIM
 end

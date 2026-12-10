@@ -150,7 +150,7 @@ describe("lazy curios", function()
   it("stepping an untouched game does not create p.home.curios", function()
     local st = new_state()
     local p = st.players[1]
-    expect(game.VERSION).to_be(26)
+    expect(game.VERSION).to_be(27)
     expect(p.home).to_be(nil)
     run(st, 5)
     expect(p.home).to_be(nil)

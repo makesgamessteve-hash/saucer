@@ -46,7 +46,7 @@ local function place(kind, deck)
   return x, z
 end
 
-T.assert(game.VERSION == 26, "state version is 26")
+T.assert(game.VERSION == 27, "state version is 27")
 T.assert(get().home == nil, "a new game has no home table")
 T.wait(5)
 T.assert(get().home == nil, "stepping does not create p.home")
@@ -107,5 +107,5 @@ T.assert(kitchen.start(T.state(), get(), "glowcap_stew", game.ctx), "the harvest
 T.wait(220)
 T.assert(get().cooking == false, "the stew is done")
 T.assert(get().meals == 1, "a harvested ingredient became a meal")
-T.assert(game.VERSION == 26, "version still 26")
+T.assert(game.VERSION == 27, "version still 27")
 T.assert(true, "garden path finished")

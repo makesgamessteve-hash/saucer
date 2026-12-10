@@ -834,8 +834,8 @@ function M.jump(v, state, p, compact)
   local t
   if j.spool >= 0 then t = string.format("FOLD CORE SPOOLING %.1f", j.spool)
   elseif not j.yes[tostring(p.index)] then
-    t = string.format(narrow and "P%d: %s? TAB AGREES" or "P%d: JUMP TO %s? TAB TO AGREE", j.by, g.sectors[j.to].name:upper())
-  else t = string.format("JUMP TO %s %d/%d", g.sectors[j.to].name:upper(), n, #state.players) end
+    t = string.format(narrow and "P%d: %s? TAB AGREES" or "P%d: JUMP TO %s? TAB TO AGREE", j.by, galaxy.sector(state.seed, j.to).name:upper())
+  else t = string.format("JUMP TO %s %d/%d", galaxy.sector(state.seed, j.to).name:upper(), n, #state.players) end
   v:text(math.max(2, W // 2 - #t * 4), compact and H // 2 - 16 or narrow and H // 2 - 30 or 46, t, j.spool >= 0 and CYAN or AMBER)
   -- the spool: a widening fold ring and a tint that builds toward the jump
   if j.spool >= 0 then

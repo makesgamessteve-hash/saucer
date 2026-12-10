@@ -20,7 +20,7 @@ local function heard(p, text)
 end
 
 T.assert(#T.state().players == 2, "two players")
-T.assert(game.VERSION == 26, "state version is 26")
+T.assert(game.VERSION == 27, "state version is 27")
 T.assert(ap.pick(T, 1, host, "Get up"), "host got up")
 T.assert(ap.pick(T, 2, guest, "Get up"), "guest got up")
 local h, g = host(), guest()
@@ -42,5 +42,5 @@ T.assert(heard(guest(), "You feed the Ember-newt."), "guest feeding is said out 
 T.assert(pets.take(T.state(), guest(), pet.id, game.ctx) == false, "the guest cannot take the pet")
 T.assert(pets.count(host()) == 1, "the newt stayed on the host")
 T.assert(guest().home == nil or guest().home.pets == nil, "the guest's pets table was not written")
-T.assert(game.VERSION == 26, "version still 26")
+T.assert(game.VERSION == 27, "version still 27")
 T.assert(true, "pets guest path finished")

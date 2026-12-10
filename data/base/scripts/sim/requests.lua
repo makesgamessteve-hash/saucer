@@ -222,8 +222,8 @@ function M.rows(state, p, ti, ctx)
   local nxt = tiers[(p.fold_tier or 1) + 1]
   if nxt then
     local ok = (p.credits or 0) >= nxt.price and M.rep(state, p, ti) >= nxt.rep
-    rows[#rows + 1] = { text = string.format("Fold Core tier %d (%d hops) - %d c, needs %s", (p.fold_tier or 1) + 1,
-      nxt.hops, nxt.price, M.level(nxt.rep)), enabled = ok, act = function(st, pl)
+    rows[#rows + 1] = { text = string.format("Fold Core tier %d (%d ly) - %d c, needs %s", (p.fold_tier or 1) + 1,
+      nxt.reach, nxt.price, M.level(nxt.rep)), enabled = ok, act = function(st, pl)
         pl.credits = pl.credits - nxt.price
         pl.fold_tier = (pl.fold_tier or 1) + 1
         ctx.msg(st, pl, string.format("Fold Core upgraded: tier %d", pl.fold_tier))

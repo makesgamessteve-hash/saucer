@@ -20,7 +20,7 @@ local function heard(p, text)
 end
 
 T.assert(#T.state().players == 2, "two players")
-T.assert(game.VERSION == 26, "state version is 26")
+T.assert(game.VERSION == 27, "state version is 27")
 T.assert(ap.pick(T, 1, host, "Get up"), "host got up")
 T.assert(ap.pick(T, 2, guest, "Get up"), "guest got up")
 local h, g = host(), guest()
@@ -56,5 +56,5 @@ T.assert(annex.fit(T.state(), guest(), "1:R", "sauna", game.ctx), "guest fits a 
 T.wait(1)
 T.assert(annex.room_of(host(), "1:R") == "sauna", "the sauna is on the host")
 T.assert(annex.count(host()) == 0, "the last anchor was the host's")
-T.assert(game.VERSION == 26, "version still 26")
+T.assert(game.VERSION == 27, "version still 27")
 T.assert(true, "guest annex rooms path finished")

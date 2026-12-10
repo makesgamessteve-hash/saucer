@@ -16,7 +16,7 @@ local function heard(p, text)
   return false
 end
 
-T.assert(game.VERSION == 26, "state version is 26")
+T.assert(game.VERSION == 27, "state version is 27")
 T.assert(get().home == nil, "a new game has no home table")
 T.wait(5)
 T.assert(ap.pick(T, 1, get, "Get up"), "got up")
@@ -57,5 +57,5 @@ p = get()
 p.annex_run.room = "1:R"
 T.assert(annex.use_room(T.state(), p, game.ctx), "scanned the sky")
 T.assert(p.obs_scan and p.obs_scan[T.state().sector_id or 1], "a lead was marked")
-T.assert(game.VERSION == 26, "version still 26")
+T.assert(game.VERSION == 27, "version still 27")
 T.assert(true, "annex rooms path finished")

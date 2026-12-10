@@ -7,26 +7,27 @@ local M = {}
 
 local WHITE, DIM, GREEN, AMBER, CYAN, PINK = { 1, 1, 1, 1 }, { 0.55, 0.6, 0.7, 1 }, { 0.4, 1, 0.5, 1 },
   { 1, 0.8, 0.3, 1 }, { 0.4, 0.9, 1, 1 }, { 1, 0.45, 0.65, 1 }
-local DANGER = { { 0.35, 0.8, 0.5, 1 }, { 1, 0.75, 0.3, 1 }, { 1, 0.35, 0.3, 1 } }
 M.PCOL = { { 0.4, 0.9, 1, 1 }, { 1, 0.6, 0.3, 1 }, { 0.6, 1, 0.4, 1 }, { 1, 0.5, 0.9, 1 } }
 
--- screen positions of every sector inside the box (x, y, w, h)
-function M.layout(g, x, y, w, h)
-  local mn, mx = { math.huge, math.huge }, { -math.huge, -math.huge }
-  for _, s in ipairs(g.sectors) do
-    mn[1], mn[2] = math.min(mn[1], s.pos[1]), math.min(mn[2], s.pos[3])
-    mx[1], mx[2] = math.max(mx[1], s.pos[1]), math.max(mx[2], s.pos[3])
+local plane = require("sim.plane")
+local atlas = require("sim.atlas")
+-- the nine aspects' map hues (compass order) and the commons
+M.ASPECT = { { 0.95, 0.42, 0.2, 1 }, { 0.72, 0.6, 0.45, 1 }, { 0.6, 0.45, 1, 1 }, { 0.55, 0.6, 0.8, 1 },
+             { 0.7, 0.92, 1, 1 }, { 1, 0.55, 0.95, 1 }, { 0.35, 0.9, 0.8, 1 }, { 0.3, 0.6, 1, 1 },
+             { 0.45, 0.9, 0.4, 1 } }
+M.COMMONS = { 0.75, 0.75, 0.8, 1 }
+
+-- the system the map centres on: the one under the panel cursor (so moving the cursor pans the map), else here
+function M.focus(state, viewer)
+  local pn = viewer and viewer.panel
+  if pn and pn.kind == "map" then
+    local row = require("sim.panel").rows(state, viewer)[pn.sel or 1]
+    if row and row.sector then return row.sector end
   end
-  local sx = (w - 16) / math.max(1, mx[1] - mn[1])
-  local sy = (h - 16) / math.max(1, mx[2] - mn[2])
-  local out = {}
-  for _, s in ipairs(g.sectors) do
-    out[s.id] = { x + 8 + (s.pos[1] - mn[1]) * sx, y + 8 + (s.pos[3] - mn[2]) * sy }
-  end
-  return out
+  return state.sector_id or 1
 end
 
--- a dotted link between two screen points
+-- a dotted line between two screen points
 local function link(v, a, b, col)
   local n = math.max(2, math.floor(math.max(math.abs(b[1] - a[1]), math.abs(b[2] - a[2])) / 3))
   for k = 0, n do
@@ -35,41 +36,81 @@ local function link(v, a, b, col)
   end
 end
 
--- draw(v, state, x, y, w, h, viewer): nodes, links, tags and the party
+-- a dotted circle of radius r px
+local function ring(v, cx, cy, r, col)
+  local n = math.max(12, math.floor(r * 0.8))
+  for k = 0, n - 1 do
+    local a = k * saucer.math.tau / n
+    v:rect(cx + saucer.math.cos(a) * r, cy - saucer.math.sin(a) * r, 1, 1, col)
+  end
+end
+
+-- draw(v, state, x, y, w, h, viewer): the star map of the plane: every revealed system round the focus (the
+-- panel cursor), coloured by aspect, the viewer's Fold Core reach round where the party is, leads, the jump being
+-- voted on and the party
 function M.draw(v, state, x, y, w, h, viewer)
-  local g = galaxy.generate(state.seed)
+  local galaxy = require("sim.galaxy")
+  local seed = state.seed
   local cur = state.sector_id or 1
+  local here = galaxy.sector(seed, cur)
+  local focus = galaxy.sector(seed, M.focus(state, viewer)) or here
+  local zoom = galaxy.ZOOMS[viewer and viewer.panel and viewer.panel.zoom or 1] or galaxy.ZOOMS[1]
+  local cx, cy = x + w / 2, y + 10 + (h - 10) / 2
+  local k = (math.min(w, h - 10) / 2 - 4) / zoom.ly -- px per ly
+  local function at(s) return { cx + (s.x - focus.x) * k, cy - (s.y - focus.y) * k } end
+  local function inside(p) return p[1] >= x + 1 and p[1] < x + w - 1 and p[2] >= y + 10 and p[2] < y + h - 1 end
   local res = mystery.resonant_sectors(state.mystery)
-  local pos = M.layout(g, x, y + 10, w, h - 20)
   v:rect(x, y, w, h, { 0, 0.02, 0.07, 0.85 })
-  v:text(x + 4, y + 2, "SECTOR MAP", AMBER)
-  for _, s in ipairs(g.sectors) do
-    for _, l in ipairs(s.links) do
-      if l > s.id then link(v, pos[s.id], pos[l], { 0.35, 0.4, 0.55, 1 }) end
+  v:text(x + 4, y + 2, "STAR MAP " .. zoom.name:upper(), AMBER)
+  -- the viewer's reach round where the party is
+  local core = galaxy.core(viewer or {})
+  local hp = at(here)
+  ring(v, hp[1], hp[2], core.reach * k, { 0.3, 0.55, 0.45, 1 })
+  -- every revealed system in view
+  local C = plane.tune().cell
+  local span = zoom.ly + C
+  local rev = state.atlas and state.atlas.rev or {}
+  for j = math.floor((focus.y - span) / C), math.ceil((focus.y + span) / C) do
+    local r = rev[tostring(j)]
+    if r then
+      for q = 1, #r, 2 do
+        for i = math.max(r[q], math.floor((focus.x - span) / C)), math.min(r[q + 1], math.ceil((focus.x + span) / C)) do
+          local s = galaxy.sector(seed, galaxy.id_of(seed, i, j))
+          local p = s and at(s)
+          if p and inside(p) then
+            local col = s.aspect and (s.ring or 0) >= 1 and M.ASPECT[s.aspect] or M.COMMONS
+            if not atlas.visited(state, s) then col = { col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1 } end
+            local sz = s.plane and 1 or 2
+            v:rect(p[1] - sz, p[2] - sz, sz * 2 + 1, sz * 2 + 1, col)
+            if res[s.id] and state.tick % 40 < 28 then
+              v:rect(p[1] - 4, p[2] - 4, 9, 1, s.heart and PINK or AMBER)
+              v:rect(p[1] - 4, p[2] + 4, 9, 1, s.heart and PINK or AMBER)
+            end
+          end
+        end
+      end
     end
   end
   local j = state.jump
-  if j then link(v, pos[cur], pos[j.to], state.tick % 20 < 10 and CYAN or WHITE) end
-  local core = viewer and galaxy.core(viewer) or galaxy.core({})
-  for _, s in ipairs(g.sectors) do
-    local p = pos[s.id]
-    local col = DANGER[math.min(3, s.danger)]
-    local hops = galaxy.hops(state.seed, cur, s.id)
-    if s.id ~= cur and hops > core.hops then col = { col[1] * 0.45, col[2] * 0.45, col[3] * 0.45, 1 } end
-    local r = s.id == cur and 4 or 3
-    v:rect(p[1] - r, p[2] - r, r * 2, r * 2, col)
-    if res[s.id] and state.tick % 40 < 28 then
-      v:rect(p[1] - r - 2, p[2] - r - 2, r * 2 + 4, 1, s.heart and PINK or AMBER)
-      v:rect(p[1] - r - 2, p[2] + r + 1, r * 2 + 4, 1, s.heart and PINK or AMBER)
-    end
-    local label = s.name
-    if w < 200 then label = s.name:sub(1, 8) end
-    v:text(p[1] + 6, p[2] - 4, label, s.id == cur and GREEN or (s.heart and PINK or DIM))
+  if j then
+    local t = galaxy.sector(seed, j.to)
+    if t then link(v, hp, at(t), state.tick % 20 < 10 and CYAN or WHITE) end
   end
-  -- the party: one dot per saucer at the current sector
+  -- here, the focus and its card
+  if inside(hp) then v:rect(hp[1] - 3, hp[2] - 3, 7, 7, GREEN) end
+  local fp = at(focus)
+  v:rect(fp[1] - 5, fp[2] - 5, 11, 1, WHITE)
+  v:rect(fp[1] - 5, fp[2] + 5, 11, 1, WHITE)
+  v:rect(fp[1] - 5, fp[2] - 5, 1, 11, WHITE)
+  v:rect(fp[1] + 5, fp[2] - 5, 1, 11, WHITE)
+  local asp = focus.aspect and (focus.ring or 0) >= 1 and plane.aspect_list()[focus.aspect].name or "Commons"
+  local d = galaxy.distance(seed, cur, focus.id)
+  local label = string.format("%s R%d %s d%d %.0fly", focus.name, focus.ring or 0, asp, focus.danger, d)
+  if w < 200 then label = focus.name:sub(1, 10) end
+  v:text(x + 4, y + h - 10, label:sub(1, (w - 8) // 8), focus.heart and PINK or (d <= core.reach and GREEN or DIM))
+  -- the party: one dot per saucer at the current system
   for i, _ in ipairs(state.players) do
-    local p = pos[cur]
-    v:rect(p[1] - 6 + (i - 1) * 4, p[2] + 6, 3, 3, M.PCOL[i] or WHITE)
+    if inside(hp) then v:rect(hp[1] - 6 + (i - 1) * 4, hp[2] + 6, 3, 3, M.PCOL[i] or WHITE) end
   end
 end
 

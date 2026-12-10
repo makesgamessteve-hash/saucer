@@ -56,6 +56,7 @@ const char *sx_usage(void) {
          "  --record FILE         record a .srep replay\n"
          "  --play FILE           play back and verify a .srep replay\n"
          "  --restore-every-tick  snapshot+restore before every tick\n"
+         "  --hash-skip KEYS      leave these top-level state keys (comma separated) out of the state hash\n"
          "  --screenshot FILE     save a PNG of the frame at --screenshot-tick (windowed)\n"
          "  --screenshot-tick N   tick for --screenshot (default 120)\n"
          "  --windowed            run a --script in the game window (screenshot tours)\n"
@@ -110,6 +111,7 @@ int sx_options_parse(sx_options *o, int argc, char **argv, char *err, int errlen
     else if (strcmp(a, "--record") == 0) { NEEDV(); copy_str(o->record, sizeof o->record, v); }
     else if (strcmp(a, "--play") == 0) { NEEDV(); copy_str(o->play, sizeof o->play, v); }
     else if (strcmp(a, "--restore-every-tick") == 0) o->restore_every_tick = 1;
+    else if (strcmp(a, "--hash-skip") == 0) { NEEDV(); copy_str(o->hash_skip, sizeof o->hash_skip, v); }
     else if (strcmp(a, "--screenshot") == 0) { NEEDV(); copy_str(o->screenshot, sizeof o->screenshot, v); }
     else if (strcmp(a, "--screenshot-tick") == 0) { NEEDV(); o->screenshot_tick = atoll(v); }
     else if (strcmp(a, "--width") == 0) { NEEDV(); o->width = atoi(v); }
@@ -257,9 +259,54 @@ int sx_ticks_for_frame(double *acc, double elapsed) {
   return n;
 }
 
+/* is `key` one of the comma-separated names in `list`? */
+static int in_list(const char *list, const char *key) {
+  size_t n = strlen(key);
+  const char *p = list;
+  while (*p) {
+    const char *end = strchr(p, ',');
+    size_t len = end ? (size_t)(end - p) : strlen(p);
+    if (len == n && strncmp(p, key, n) == 0) return 1;
+    if (!end) break;
+    p = end + 1;
+  }
+  return 0;
+}
+
+/* replace the table on top of the stack with a shallow copy that leaves out the keys in `skip`; an entry
+   NAME=N instead sets key NAME to the integer N (an older recording's value of a field that changed on purpose) */
+static void project_state(lua_State *L, const char *skip) {
+  const char *p = skip;
+  lua_newtable(L);
+  lua_pushnil(L);
+  while (lua_next(L, -3)) {
+    if (lua_type(L, -2) == LUA_TSTRING && in_list(skip, lua_tostring(L, -2))) {
+      lua_pop(L, 1);
+      continue;
+    }
+    lua_pushvalue(L, -2);
+    lua_insert(L, -2);
+    lua_rawset(L, -4);
+  }
+  lua_remove(L, -2);
+  while (*p) {
+    const char *end = strchr(p, ',');
+    size_t len = end ? (size_t)(end - p) : strlen(p);
+    const char *eq = memchr(p, '=', len);
+    if (eq) {
+      lua_pushlstring(L, p, (size_t)(eq - p));
+      lua_pushinteger(L, (lua_Integer)strtoll(eq + 1, NULL, 10));
+      lua_rawset(L, -3);
+    }
+    if (!end) break;
+    p = end + 1;
+  }
+}
+
 uint64_t sx_engine_state_hash(sx_engine *e) {
   uint64_t h;
   lua_rawgeti(e->L, LUA_REGISTRYINDEX, e->state_ref);
+  if (e->opt.hash_skip[0] && lua_istable(e->L, -1)) project_state(e->L, e->opt.hash_skip);
   h = sx_ser_hash(e->L, -1);
   lua_pop(e->L, 1);
   return sx_hash64_combine(h, (uint64_t)e->tick);

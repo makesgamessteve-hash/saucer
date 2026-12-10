@@ -80,5 +80,5 @@ T.assert(kitchen.start(T.state(), guest(), "glowcap_stew", game.ctx), "the guest
 T.wait(220)
 T.assert(guest().meals == 1, "the guest ate the stew")
 T.assert((host().pantry.glowcap or 0) == 0, "the stew used the host's glowcap")
-T.assert(game.VERSION == 26, "version still 26")
+T.assert(game.VERSION == 27, "version still 27")
 T.assert(true, "guest garden path finished")

@@ -108,7 +108,7 @@ describe("galaxy", function()
     local p, q = st.players[1], st.players[2]
     local g = galaxy.generate(42)
     local to = g.spine[2]
-    expect(select(2, galaxy.propose(st, p, 99, ctx))).to_be("no such sector")
+    expect(select(2, galaxy.propose(st, p, -1, ctx))).to_be("no such sector")
     expect(select(2, galaxy.propose(st, p, 1, ctx))).to_be("already here")
     expect(select(2, galaxy.propose(st, p, g.spine[3], ctx))).to_be("out of Fold Core range")
     expect(galaxy.agree(st, q, ctx)).to_be(false)

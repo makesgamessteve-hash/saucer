@@ -103,7 +103,10 @@ function M.stock(state, trader_idx)
   local epoch = M.epoch(state)
   local tr = state.traders and state.traders[trader_idx]
   local sold = tr and tr.sold and tr.sold.epoch == epoch and tr.sold or {}
-  local tier = math.min(3, 1 + ((state.sector_id or 1) - 1) // 2)
+  local sid = state.sector_id or 1
+  local tier = math.min(3, 1 + (sid - 1) // 2)
+  local info = sid > 7 and require("sim.galaxy").sector(state.seed, sid)
+  if info then tier = math.min(3, 1 + info.ring // 2) end -- plane systems: the ring sets the stock tier
   local base = saucer.seed_child(saucer.seed_child(state.seed or 0, "stock", (state.sector_id or 1) * 64 + trader_idx), "epoch", epoch)
   local out = {}
   for k = 1, e.stock_count do

@@ -365,6 +365,7 @@ before they are sold, and the HUD keeps its messages and alerts short.
 --host [PORT]  --join HOST[:PORT]  --net-players N  --net-delay N   (network co-op)
 --hardcore            (a new game starts in Hardcore)
 --record FILE.srep  --play FILE.srep  --restore-every-tick
+--hash-skip KEYS      (with --play: drop top-level state keys from the hash, NAME=N sets an integer, e.g. atlas,plane_hash,version=26)
 --screenshot FILE.png --screenshot-tick N     (exits after the capture)
 --windowed            (with --script: run a scripted tour in a real window, e.g. tools/shots/m3.lua)
 --ticks-per-frame N   (windowed scripts: simulate N ticks per drawn frame, 1-600)
@@ -466,6 +467,9 @@ never ends fails instead of hanging CI.
   hash every 60 ticks; they must reproduce bit-for-bit on Linux, Windows and
   wasm. Re-record after an intended sim change with
   `saucer_headless --seed 42 --script tests/game/slice.lua --record tests/replays/slice_seed42.srep`.
+  Before re-recording, keep the old recording as a fixture and check that it
+  still plays with the changed state projected out (`--play OLD.srep --hash-skip
+  KEYS`); `tests/fixtures/replays/*_v26.srep` are played that way by ctest.
   Saves are written by the sim itself (bed → sleep), and loading rebuilds
   the universe from the saved seed plus diffs. The committed replays never
   load a save, so they stay independent of the user directory.
