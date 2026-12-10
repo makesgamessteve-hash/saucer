@@ -36,7 +36,9 @@ M.WORLD_KEYS = { "traders", "nests", "caches", "vault", "clock", "locks", "grids
                  -- add-relic-stations (plan phase 8): Seat-locks opened, relic rooms explored, relics scanned
                  "relic_locks", "relic_rooms", "relics_found",
                  -- plane-under-the-game (VERSION 27): the revealed and visited cells of the plane
-                 "atlas" }
+                 "atlas",
+                 -- add-story-pull: the discovery log, the atlas pages' rewards and the pacing director
+                 "atlas_log", "pacing" }
 
 local copy = diff.copy
 M.copy = copy
@@ -98,7 +100,7 @@ function M.record(state)
   for _, pl in ipairs(state.players or {}) do
     require("sim.homeedit").stow_for_save(state, pl)
   end
-  local rec = { format = M.FORMAT, version = state.version, seed = state.seed, mods = M.mods(),
+  local rec = { format = M.FORMAT, version = state.version, seed = state.seed, mods = M.mods(), layout = state.layout,
                 world = { tick = state.tick, mystery = mystery.progress(state.mystery), story = story.progress(state.story),
                           diff = diff.diff(baseline_world(state.seed, state.sector, state.sector_id or 1), world_of(state)) or {} },
                 players = {} }
@@ -172,7 +174,8 @@ function M.apply(state, rec, game)
   local n = #state.players
   if n < 1 then n = 1 end
   for k in pairs(state) do state[k] = nil end
-  game.init(state, { seed = rec.seed, players = n })
+  -- add-story-pull: a save without a layout is from before it and keeps its 7 pinned sectors
+  game.init(state, { seed = rec.seed, players = n, legacy_pins = rec.layout ~= "plane" })
   state.tick = rec.world.tick or 0
   mystery.restore(state.mystery, rec.world.mystery)
   story.restore(state.story, rec.world.story) -- absent in saves from before the story: it starts fresh

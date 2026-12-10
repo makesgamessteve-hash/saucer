@@ -87,6 +87,7 @@ M.extra_solids = {}
 
 function M.rebuild(state)
   M.state_ref = state
+  galaxy.use(state.seed, state.layout) -- add-story-pull: a restored state brings its layout back
   saucer.physics.clear()
   for _, b in ipairs(M.extra_solids) do saucer.physics.add_box(b[1], b[2], 1) end
   -- add-dock-land-eva: every station's hangar bay
@@ -345,6 +346,10 @@ function M.init(state, ctx)
   state.version = M.VERSION  -- v27: the endless plane under the game: plane sector ids, reach in light years, the atlas (plane-under-the-game); v26: bedroom fold door and the Annex (add-fold-annex); v25: home layout overrides, edit mode, guest home-life (add-home-layout); v24: generated planets under body cities, concentric plans, shader-lit globes (add-generated-planets); v23: relic shape fixes; v21: styled relics use non-rectangular room-plan patterns (vary-relic-room-plans); v20: relics in far sectors, guarded, with their explored rooms and scans remembered (add-relic-stations, plan phase 8); v19: alien stations, bigger, move the trader, the far hangar and grow an alien wing inside (add-alien-stations); v18: realistic lighting (add-realistic-lighting); v17: suspicion meters, site alarms, guarded finds, cover, power cells, Spotters (add-strategic-sentries); v16: the fun fixes (add-fun-fixes); v15: megastructure stations move the trader and the far hangar (add-huge-stations); v14: landing gear, the hull hatch and the suit (add-dock-land-eva); v13: the run story (add-run-story); v12: sliding doors keep a goal and a hold timer (fix-bedroom-door); v11: seed-plus-diff saves (save format 3); v10: playtest recommendations (add-playtest-recs); v9: the wider dark (add-wider-dark); v8: on-foot excursions; v7: station visits
   state.seed = seed
   state.tick = 0
+  -- add-story-pull: a new game lays the story on the plane; --legacy-pins (and a save from before, sim/save.lua)
+  -- keeps the 7 pinned legacy sectors. Only a plane universe stores the key, so a pinned state hashes as before.
+  state.layout = (not ctx.legacy_pins) and "plane" or nil
+  galaxy.use(seed, state.layout)
   civs.use(seed)
   state.sector_id = 1
   state.sector = sector.generate(seed)
@@ -355,7 +360,7 @@ function M.init(state, ctx)
   -- the Witness's translation gate is the civ of the site it waits in
   for _, e in ipairs(state.mystery.echoes) do
     if e.gate then
-      local fs = sector.generate(seed, e.sector, g.sectors[e.sector])
+      local fs = sector.generate(seed, e.sector, galaxy.sector(seed, e.sector))
       local c = fs.sites[e.site] and civs.get(seed, fs.sites[e.site].civ)
       e.gate_civ = c and c.id or nil
     end
@@ -435,6 +440,7 @@ function M.warm_jump(state, dt)
 end
 
 function M.enter_sector(state, to)
+  local from_id = state.sector_id or 1
   coop.undock_all(state, ctx_fns)
   galaxy.stash(state)
   local info = galaxy.sector(state.seed, to)
@@ -444,6 +450,9 @@ function M.enter_sector(state, to)
                   decoys = {}, gifts = {}, lockdowns = {}, twins = {} }
   galaxy.unstash(state, to, fresh)
   M.load_sector(state, to)
+  -- add-story-pull: what arriving discovers goes in the atlas log (before the reveal marks it visited); a civ's
+  -- atlas page that grew hands out its steps
+  for _, civ in ipairs(atlas.arrive(state, from_id, to)) do archive.survey_record(state, civ, ctx_fns) end
   -- endless plane: on the jump tick (a sim event, so every peer agrees) the atlas reveals every system within the
   -- party's best reach plus the sight halo round the new system; those are what the next jump can pick from
   local found = atlas.reveal(state, to)
@@ -906,6 +915,7 @@ function M.pick_up(state, p, cand, site_idx)
   if cand.kind == "echo" then
     p.looted[cand.key] = true
     mystery.found(state.mystery, cand.echo, p.index)
+    atlas.note(state, "clue", cand.echo, state.mystery.echoes[cand.echo].carrier) -- add-story-pull
     local it = items.stamp(p, cand.item, 1, civ and civ.id)
     it.hot = false -- Echoes are never lost
     p.hold[#p.hold + 1] = it
@@ -1155,6 +1165,10 @@ local function world_step(state, p, dt)
     if site ~= 0 and ship.size == 2 then p.seat_dives = (p.seat_dives or 0) + 1 end
     p.site = site
     -- add-wider-dark: entering a site files its civ in your Xenoarchive
+    if site ~= 0 then -- add-story-pull: a site entered for the first time is a discovery
+      local st = state.sector.sites[site]
+      atlas.note(state, "site", tostring(state.sector_id or 1) .. ":" .. site, st.kit .. " " .. site)
+    end
     if site ~= 0 and archive.meet(p, civ_of(state.sector.sites[site])) then
       msg(state, p, "New civilization: the " .. civ_of(state.sector.sites[site]).name .. " (Xenoarchive)")
     end
@@ -1640,6 +1654,7 @@ function M.step(state, cmds, dt)
   coop.step(state, ctx_fns)
   twin.step(state, ctx_fns)
   heart.step(state, ctx_fns)
+  require("sim.pacing").step(state, ctx_fns) -- add-story-pull: leads after quiet minutes
   M.warm_jump(state, dt)
   galaxy.step(state, dt, ctx_fns, M.enter_sector)
 end

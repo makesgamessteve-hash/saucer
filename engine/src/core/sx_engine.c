@@ -76,6 +76,7 @@ const char *sx_usage(void) {
          "  --net-web host|guest  network game over the web shell's WebRTC data channel\n"
          "  --hardcore            a new game starts in Hardcore\n"
          "  --relic-slice         a new game adds the Vyrr relic station and starts at its maw\n"
+         "  --legacy-pins         a new game keeps the 7 pinned legacy sectors (the layout of saves from before add-story-pull)\n"
          "  --materials off|lite|full  material shading (default full; lite on the web)\n"
          "  --script-arg S        a string the --script reads with saucer.test.arg()\n"
          "  --test                enable test/debug checks\n"
@@ -146,6 +147,7 @@ int sx_options_parse(sx_options *o, int argc, char **argv, char *err, int errlen
       o->net_role = strcmp(v, "guest") == 0 ? SX_NET_GUEST : SX_NET_HOST;
     } else if (strcmp(a, "--hardcore") == 0) o->hardcore = 1;
     else if (strcmp(a, "--relic-slice") == 0) o->relic_slice = 1;
+    else if (strcmp(a, "--legacy-pins") == 0) o->legacy_pins = 1;
     else if (strcmp(a, "--script-arg") == 0) { NEEDV(); copy_str(o->script_arg, sizeof o->script_arg, v); }
     else if (strcmp(a, "--materials") == 0) {
       NEEDV();
@@ -691,6 +693,8 @@ sx_engine *sx_engine_create(const sx_options *o) {
   lua_setfield(e->L, -2, "hardcore");
   lua_pushboolean(e->L, e->opt.relic_slice);
   lua_setfield(e->L, -2, "relic_slice");
+  lua_pushboolean(e->L, e->opt.legacy_pins);
+  lua_setfield(e->L, -2, "legacy_pins");
   if (e->net_on) {
     lua_pushinteger(e->L, e->net.local_slot);
     lua_setfield(e->L, -2, "net_slot");

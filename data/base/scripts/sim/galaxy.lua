@@ -27,6 +27,26 @@ local M = {}
 function M.tune() return data.load("galaxy/galaxy.lua") end
 
 local memo = {}
+local pin_memo = {}
+local sys_memo = { seed = nil, n = 0, t = {} }
+
+-- add-story-pull (endless plane Phase 4): a universe's layout. "plane", a new game: only Home is pinned (cell 0,0)
+-- and the mystery's spine runs through clue cells on the plane (sim/beacon.lua); "pinned", a save from before it
+-- (or --legacy-pins): the 7 legacy sectors pinned next to their parents, as in Phase 1. Set by game.init and on
+-- every restore (game.rebuild) from state.layout; a seed nobody set is pinned.
+M.layouts = {}
+function M.use(seed, layout)
+  layout = layout == "plane" and "plane" or "pinned"
+  local key = tostring(seed)
+  if (M.layouts[key] or "pinned") ~= layout then
+    memo[key], pin_memo[key] = nil, nil
+    sys_memo = { seed = nil, n = 0, t = {} }
+    require("sim.beacon").reset()
+  end
+  M.layouts[key] = layout
+end
+function M.layout(seed) return M.layouts[tostring(seed)] or "pinned" end
+
 -- generate(seed) -> { sectors = { { id, name, pos, links, civs, danger, depth, heart } }, heart = id, spine = {ids} }
 function M.generate(seed)
   local key = tostring(seed)
@@ -82,6 +102,14 @@ function M.generate(seed)
   sectors[T.spine].heart = true
   sectors[T.spine].name = "The Heart"
   memo[key] = g
+  if M.layout(seed) == "plane" then
+    -- the legacy table stays (its length keeps the plane ids where they were), but only Home is on the plane; the
+    -- spine runs Home -> clue 2 -> clue 3 -> the Heart (memo first: the picks read the plane through M.sector)
+    g.layout = "plane"
+    local c = require("sim.beacon").cells(seed)
+    g.spine = { 1, c.clue2, c.clue3, c.heart }
+    g.heart, g.plane_heart = c.heart, c.heart
+  end
   return g
 end
 
@@ -93,7 +121,6 @@ M.CELL_BITS = 24 -- cell ids hold |i|, |j| < 2^23 (80 million ly from Home in ev
 -- pins(seed) -> { cell = { [i,j key] = id }, at = { [id] = { i, j } } }: the legacy sectors pinned to the plane.
 -- Home sits on cell 0,0; every other sector takes the free cell next to (8-neighbourhood of) its parent's cell that
 -- lies nearest its old map position, so each spine hop stays one Tier-1 jump (at most 14.2 ly).
-local pin_memo = {}
 function M.pins(seed)
   local key = tostring(seed)
   if pin_memo[key] then return pin_memo[key] end
@@ -118,6 +145,7 @@ function M.pins(seed)
     end
     out.cell[plane.key(ci, cj)] = s.id
     out.at[s.id] = { ci, cj }
+    if g.layout == "plane" then break end -- a plane universe pins Home only
   end
   pin_memo[key] = out
   return out
@@ -162,13 +190,21 @@ local function civs_of(seed, stub)
   return out
 end
 
-local sys_memo = { seed = nil, n = 0, t = {} }
+-- the Heart of a plane universe is a plane system: it wears the name and the flag the legacy Heart sector had
+local function heartify(g, out)
+  if out and g.plane_heart == out.id then
+    out.heart, out.name = true, "The Heart"
+  end
+  return out
+end
+
 -- sector(seed, id) -> the sector info { id, key, i, j, x, y, name, pos, links, civs, danger, depth, ring, plane }
 -- for a legacy id or a plane system's id; nil for an id that names no system
 function M.sector(seed, id)
   local g = M.generate(seed)
   local leg = g.sectors[id]
   local C = plane.tune().cell
+  if leg and id ~= 1 and g.layout == "plane" then return nil end -- an unpinned legacy id names no system
   if leg then
     if not leg.key then
       local c = M.pins(seed).at[id]
@@ -180,7 +216,7 @@ function M.sector(seed, id)
   end
   if sys_memo.seed ~= seed or sys_memo.n >= 1024 then sys_memo = { seed = seed, n = 0, t = {} } end
   local hit = sys_memo.t[id]
-  if hit ~= nil then return hit or nil end
+  if hit ~= nil then return heartify(g, hit or nil) end
   local i, j = M.cell_of_id(seed, id)
   local stub = i and plane.stub(seed, i, j)
   local out = false
@@ -196,7 +232,7 @@ function M.sector(seed, id)
   end
   sys_memo.t[id] = out
   sys_memo.n = sys_memo.n + 1
-  return out or nil
+  return heartify(g, out or nil)
 end
 
 -- distance(seed, a, b) in light years between two systems
@@ -241,7 +277,7 @@ function M.hops(seed, a, b)
   while queue[head] do
     local cur = queue[head]
     head = head + 1
-    for _, n in ipairs(g.sectors[cur].links) do
+    for _, n in ipairs((g.sectors[cur] or { links = {} }).links) do
       if not dist[n] then
         dist[n] = dist[cur] + 1
         if n == b then return dist[n] end
@@ -421,9 +457,23 @@ function M.listed(state, p)
     end
   end
   local legacy = {}
-  for _, s in ipairs(M.generate(state.seed).sectors) do
-    if s.id ~= cur then legacy[#legacy + 1] = { s = M.sector(state.seed, s.id), d = M.distance(state.seed, cur, s.id),
-                                                lead = res[s.id] and true or false } end
+  local g = M.generate(state.seed)
+  for _, s in ipairs(g.sectors) do
+    if s.id ~= cur and M.sector(state.seed, s.id) then
+      legacy[#legacy + 1] = { s = M.sector(state.seed, s.id), d = M.distance(state.seed, cur, s.id),
+                              lead = res[s.id] and true or false }
+    end
+  end
+  -- add-story-pull: in a plane universe the leads are plane systems; they are listed however far they are
+  if g.layout == "plane" then
+    local have = {}
+    for _, e in ipairs(out) do have[e.s.id] = true end
+    for sid in saucer.util.sorted_pairs(res) do
+      if sid ~= cur and not have[sid] and sid ~= 1 and M.sector(state.seed, sid) then
+        legacy[#legacy + 1] = { s = M.sector(state.seed, sid), d = M.distance(state.seed, cur, sid), lead = true }
+      end
+    end
+    for _, e in ipairs(out) do if res[e.s.id] then e.lead = true end end
   end
   -- the leads first, then the other known sectors, then the nearest systems
   table.sort(legacy, function(a, b)
@@ -454,6 +504,9 @@ function M.rows(state, p, ctx)
   if here.plane and here.zone then
     rows[#rows + 1] = { text = "Zone: " .. require("view.map").zone_label(state.seed, here.zone), enabled = false }
   end
+  -- add-story-pull: the beacon's signal here (the cone and the ring band are on the map)
+  local sl = require("view.hud").signal_line(state)
+  if sl then rows[#rows + 1] = { text = sl, enabled = false } end
   local j = state.jump
   if j then
     local target = M.sector(state.seed, j.to)

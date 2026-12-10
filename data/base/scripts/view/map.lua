@@ -134,6 +134,43 @@ function M.draw(v, state, x, y, w, h, viewer)
       end
     end
   end
+  -- add-story-pull: the beacon cone from Home toward the story's next cell (its ring band as two arcs); the
+  -- target's diamond shows once the signal reads 4 or the cell is revealed
+  local cone = require("sim.beacon").cone(state)
+  if cone then
+    local home = galaxy.sector(seed, 1)
+    local hp0 = at(home)
+    local col = cone.kind == "heart" and PINK or AMBER
+    local dim = { col[1], col[2], col[3], 0.55 }
+    local function pt(r, a)
+      local rad = a * saucer.math.tau / 360
+      return { hp0[1] + saucer.math.cos(rad) * r * k, hp0[2] - saucer.math.sin(rad) * r * k }
+    end
+    local function dot(p, c) if inside(p) then v:rect(p[1], p[2], 1, 1, c) end end
+    for _, a in ipairs({ cone.bearing - cone.half, cone.bearing + cone.half }) do
+      local n = math.max(8, math.floor(cone.r1 * k / 3))
+      for q = 0, n do dot(pt(cone.r1 * q / n, a), dim) end
+    end
+    for _, r in ipairs({ cone.r0, cone.r1 }) do
+      local n = math.max(8, math.floor(r * k * cone.half * saucer.math.tau / 360 / 2))
+      for q = 0, n do dot(pt(r, cone.bearing - cone.half + 2 * cone.half * q / n), col) end
+    end
+    local t = galaxy.sector(seed, cone.sid)
+    local sig = require("sim.beacon").signal(state)
+    if t and ((sig or 0) >= 4 or atlas.revealed(state, t)) then
+      local tp = at(t)
+      if inside(tp) then
+        for q = -4, 4 do
+          local w = 4 - math.abs(q)
+          v:rect(tp[1] - w, tp[2] + q, 2 * w + 1, 1, state.tick % 40 < 28 and col or dim)
+        end
+      end
+    end
+    if w >= 260 then
+      local lbl = (cone.kind == "heart" and "HEART " or "CLUE ") .. require("sim.beacon").words(cone)
+      v:text(x + w - 4 - #lbl * 8, y + 2, lbl, col)
+    end
+  end
   local j = state.jump
   if j then
     local t = galaxy.sector(seed, j.to)

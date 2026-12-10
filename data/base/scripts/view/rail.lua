@@ -159,6 +159,9 @@ function M.mission_lines(state, p, cols)
   end
   local s, col = M.sector(state)
   if s then out[#out + 1] = { s, col } end
+  -- add-story-pull: the beacon's signal and, while it blocks, the Witness's civ
+  local sl, scol = H.signal_line(state)
+  if sl then for _, l in ipairs(H.wrap(sl, cols, 2)) do out[#out + 1] = { l, scol } end end
   return out
 end
 
@@ -358,6 +361,13 @@ function M.rail(v, state, p, compact)
   if state and state.hardcore then
     v:text(x, 3, "HC", RED)
     x = x + 24
+  end
+  -- add-story-pull: the signal badge (the beacon's strength here, 0 to 5 bars)
+  local _, scol, sig = H.signal_line(state)
+  if sig and not compact then
+    v:text(x, 3, "SIG", scol)
+    for k = 1, 5 do v:rect(x + 26 + (k - 1) * 3, 10 - k, 2, k, k <= sig and CYAN or BAR_BG) end
+    x = x + 26 + 18
   end
   local cols = math.max(0, (W - 4 - x) // 8)
   local where = H.status(p, state) or ""

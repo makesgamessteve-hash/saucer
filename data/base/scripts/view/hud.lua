@@ -1244,4 +1244,20 @@ function M.touch(v, state, p)
   return n
 end
 
+-- add-story-pull (endless plane Phase 4): the signal badge's words -> text, colour, or nil without a beacon.
+-- "SIGNAL 3/5 BRG 041 R2" inside the cone, "NO SIGNAL: BRG 041 R2" outside it, and while the Witness waits for a
+-- civ you cannot read yet, who blocks it.
+function M.signal_line(state)
+  local beacon = require("sim.beacon")
+  local n, c = beacon.signal(state)
+  if not n then return nil end
+  local t = n > 0 and string.format("SIGNAL %d/5 %s", n, beacon.words(c)) or ("NO SIGNAL: " .. beacon.words(c))
+  if c.blocker then
+    local met = false
+    for _, p in ipairs(state.players or {}) do if p.met and p.met[c.blocker.id] then met = true end end
+    t = t .. string.format(" - NEEDS %s %s 25%%", met and "" or "UNMET", c.blocker.name:upper()):gsub("  ", " ")
+  end
+  return t, n > 0 and CYAN or DIM, n
+end
+
 return M

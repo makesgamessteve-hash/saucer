@@ -283,14 +283,19 @@ function M.plane_far(seed, sid, info)
   local n = #plan.sites
   local turn = rng:float() * saucer.math.tau
   for i, ps in ipairs(plan.sites) do
-    local ext = M.extent(ps.kit)
+    -- add-story-pull: the Heart system's first site is the Heart, in its civ's first kit, 1100 m out level
+    local heart = info.heart and i == 1 or nil
+    local kit = ps.kit
+    if heart then kit = (require("sim.civs").get(seed, ps.civ).kits or M.KITS)[1] end
+    local ext = M.extent(kit)
     local P = sp.PLACE[ps.anchor] or sp.PLACE.orbit
     local a = turn + saucer.math.tau * (i - 1) / n + rng:float() * 0.4
     local d = rng:int(P[1], P[2])
     local cy = rng:int(P[3], P[4])
+    if heart then d, cy = 1100, 0 end
     local pos = { (saucer.math.sin(a) * d - ext[1] / 2) // 1, cy - ext[2] // 2, (saucer.math.cos(a) * d - ext[3] / 2) // 1 }
-    sites[i] = { id = i, pos = pos, seed = saucer.seed_child(seed, "site", sid * 100 + i), kit = ps.kit, civ = ps.civ,
-                 tutorial = false, danger = info.danger or 2, anchor = ps.anchor, variant = ps.variant }
+    sites[i] = { id = i, pos = pos, seed = saucer.seed_child(seed, "site", sid * 100 + i), kit = kit, civ = ps.civ,
+                 tutorial = false, danger = info.danger or 2, anchor = ps.anchor, variant = ps.variant, heart = heart }
   end
   local ckit = plan.city and plan.city.kit
   if ckit then
