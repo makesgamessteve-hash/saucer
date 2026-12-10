@@ -94,6 +94,14 @@ function M.relation(seed, i, j) return roster.relation_of(M.history(seed), i, j)
 
 function M.get(seed, i) return M.universe(seed)[i] end
 
+-- add-zones-planner: the roster civ that stands in for plane civ number `num` (sim/influence.lua: cohort * 16 +
+-- index). Cohort 0 is the roster itself; later cohorts borrow the roster's civ at the same index until they get
+-- their own (Phase 7).
+function M.roster_of(seed, num)
+  local n = #M.universe(seed)
+  return (num % 16 - 1) % n + 1
+end
+
 function M.by_id(seed, id)
   -- add-relic-stations: the slice's hard-seeded Vyrr are not in the generated roster
   if id == "vyrr" then return M.vyrr() end

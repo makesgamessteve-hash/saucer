@@ -97,8 +97,11 @@ local function build_seat(seed, pi, pj)
   local civ = rng:weighted(wl)
   local S = zt.social[civ.social] or zt.social.council
   local seat = { civ = civ.num, social = civ.social, tech = civ.tech, x = sx, y = sy, ring = ring, cohort = k,
-                 r = S.reach * (0.7 + 0.6 * rng:float()), s = S.s * (0.6 + 0.4 * rng:float()),
+                 r = S.reach * (zt.reach_k or 1) * (0.7 + 0.6 * rng:float()), s = S.s * (0.6 + 0.4 * rng:float()),
                  dir = rng:float() * TAU, tag = rng:int(1, 1 << 30) }
+  -- add-zones-planner: a few seats are ancient, their civ long gone (a hash of its own, so nothing else moves):
+  -- the zone keeps its shape but holds ruins and relics, no living traders. Never round Home.
+  seat.ancient = not home and (saucer.hash64(seed, "ancient", plane.pack(pi, pj)) >> 1) % 10000 < (zt.ancient_p or 0) * 10000
   if civ.social == "council" then -- three seats close together
     seat.subs = {}
     for q = 0, 2 do
@@ -188,12 +191,12 @@ local function depth(v)
 end
 M.depth = depth
 
--- at(seed, x, y[, asp]) -> { civ = { top, second }, v1, v2, state, contested, relation }
+-- at(seed, x, y[, asp]) -> { civ = { top, second }, v1, v2, state, contested, relation, ancient }
 function M.at(seed, x, y, asp)
   asp = asp or plane.aspects(seed, x, y)
   local span = Z().province * plane.tune().cell
   local pi0, pj0 = floor(x / span), floor(y / span)
-  local acc, order = {}, {}
+  local acc, order, best, anc = {}, {}, {}, {}
   for pj = pj0 - 1, pj0 + 1 do
     for pi = pi0 - 1, pi0 + 1 do
       local seat = M.seat(seed, pi, pj)
@@ -202,6 +205,8 @@ function M.at(seed, x, y, asp)
         if v > 0 then
           if not acc[seat.civ] then order[#order + 1] = seat.civ; acc[seat.civ] = 0 end
           acc[seat.civ] = acc[seat.civ] + v
+          -- (a civ is ancient here when its strongest seat at this point is)
+          if not best[seat.civ] or v > best[seat.civ] then best[seat.civ], anc[seat.civ] = v, seat.ancient end
         end
       end
     end
@@ -215,8 +220,10 @@ function M.at(seed, x, y, asp)
   local v1, v2 = c1 and acc[c1] or 0, c2 and acc[c2] or 0
   local zt = Z()
   local contested = c2 ~= nil and v2 >= zt.contest * v1 and v2 > zt.contest_min
-  return { civ = { c1, c2 }, v1 = v1, v2 = v2, state = depth(v1), contested = contested,
-           relation = contested and M.relation(seed, c1, c2) or nil }
+  local state = depth(v1)
+  return { civ = { c1, c2 }, v1 = v1, v2 = v2, state = state, contested = contested,
+           relation = contested and M.relation(seed, c1, c2) or nil,
+           ancient = (c1 and state ~= "dead" and anc[c1]) or nil }
 end
 
 return M

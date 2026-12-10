@@ -16,6 +16,42 @@ M.ASPECT = { { 0.95, 0.42, 0.2, 1 }, { 0.72, 0.6, 0.45, 1 }, { 0.6, 0.45, 1, 1 }
              { 0.7, 0.92, 1, 1 }, { 1, 0.55, 0.95, 1 }, { 0.35, 0.9, 0.8, 1 }, { 0.3, 0.6, 1, 1 },
              { 0.45, 0.9, 0.4, 1 } }
 M.COMMONS = { 0.75, 0.75, 0.8, 1 }
+-- add-zones-planner: the Zones view colours space by who holds it: a hue per roster civ, brighter toward the core,
+-- dead space dark, an ancient zone (its civ long gone) a dim violet, a contested border striped with both civs
+M.CIV = { { 0.95, 0.35, 0.35, 1 }, { 0.35, 0.75, 1, 1 }, { 0.95, 0.8, 0.3, 1 }, { 0.45, 0.95, 0.5, 1 },
+          { 0.9, 0.45, 0.95, 1 }, { 0.3, 0.95, 0.9, 1 }, { 1, 0.6, 0.25, 1 }, { 0.65, 0.65, 1, 1 } }
+M.DEAD = { 0.22, 0.22, 0.26, 1 }
+M.ANCIENT = { 0.5, 0.4, 0.62, 1 }
+M.DEPTH = { core = 1, march = 0.75, fringe = 0.5, dead = 0.3 }
+function M.zone_of(seed, s)
+  return s.zone or require("sim.influence").at(seed, s.x, s.y)
+end
+function M.civ_color(seed, num)
+  local ci = require("sim.civs").roster_of(seed, num)
+  return M.CIV[(ci - 1) % #M.CIV + 1]
+end
+-- "Velari core", "Oquun march, contested by Qamoum (war)", "dead space", "ancient Ixaaex ruins"
+function M.zone_label(seed, z)
+  local civs = require("sim.civs")
+  if z.state == "dead" or not z.civ[1] then return "dead space" end
+  local name = civs.get(seed, civs.roster_of(seed, z.civ[1])).name
+  if z.ancient then return "ancient " .. name .. " ruins" end
+  local out = name .. " " .. z.state
+  if z.contested and z.civ[2] then
+    out = out .. ", contested by " .. civs.get(seed, civs.roster_of(seed, z.civ[2])).name .. (z.relation and (" (" .. z.relation .. ")") or "")
+  end
+  return out
+end
+-- -> the fill colour of a system's zone cell and the stripe colour (contested) or nil
+function M.zone_color(seed, z)
+  if z.state == "dead" or not z.civ[1] then return M.DEAD end
+  if z.ancient then return M.ANCIENT end
+  local c = M.civ_color(seed, z.civ[1])
+  local k = M.DEPTH[z.state] or 0.5
+  local out = { c[1] * k, c[2] * k, c[3] * k, 1 }
+  local stripe = z.contested and z.civ[2] and M.civ_color(seed, z.civ[2]) or nil
+  return out, stripe
+end
 
 -- the system the map centres on: the one under the panel cursor (so moving the cursor pans the map), else here
 function M.focus(state, viewer)
@@ -77,7 +113,14 @@ function M.draw(v, state, x, y, w, h, viewer)
         for i = math.max(r[q], math.floor((focus.x - span) / C)), math.min(r[q + 1], math.ceil((focus.x + span) / C)) do
           local s = galaxy.sector(seed, galaxy.id_of(seed, i, j))
           local p = s and at(s)
-          if p and inside(p) then
+          if p and inside(p) and zoom.zones then
+            -- the zone's cell, then the system on it
+            local zc, stripe = M.zone_color(seed, M.zone_of(seed, s))
+            local cs = math.max(3, math.floor(C * k))
+            v:rect(p[1] - cs / 2, p[2] - cs / 2, cs, cs, { zc[1], zc[2], zc[3], 0.55 })
+            if stripe then v:rect(p[1] - cs / 2, p[2] - 1, cs, 2, { stripe[1], stripe[2], stripe[3], 0.9 }) end
+            v:rect(p[1] - 1, p[2] - 1, 3, 3, atlas.visited(state, s) and WHITE or DIM)
+          elseif p and inside(p) then
             local col = s.aspect and (s.ring or 0) >= 1 and M.ASPECT[s.aspect] or M.COMMONS
             if not atlas.visited(state, s) then col = { col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1 } end
             local sz = s.plane and 2 or 3
@@ -106,6 +149,7 @@ function M.draw(v, state, x, y, w, h, viewer)
   local asp = focus.aspect and (focus.ring or 0) >= 1 and plane.aspect_list()[focus.aspect].name or "Commons"
   local d = galaxy.distance(seed, cur, focus.id)
   local label = string.format("%s R%d %s d%d %.0fly", focus.name, focus.ring or 0, asp, focus.danger, d)
+  if zoom.zones then label = focus.name .. " " .. M.zone_label(seed, M.zone_of(seed, focus)) end
   if w < 200 then label = focus.name:sub(1, 10) end
   v:text(x + 4, y + h - 10, label:sub(1, (w - 8) // 8), focus.heart and PINK or (d <= core.reach and GREEN or DIM))
   -- the party: one dot per saucer at the current system

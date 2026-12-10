@@ -26,9 +26,9 @@ local function kat_line(seed, i, j)
   local s = plane.stub(seed, i, j)
   if not s then return string.format("%d %d %d none", seed, i, j) end
   local z = s.zone
-  return string.format("%d %d %d %s %d %d %d %d %d %d %d %s %s %d %d %s %s %s", seed, i, j, s.name, s.ring,
+  return string.format("%d %d %d %s %d %d %d %d %d %d %d %s %s %d %d %s %s %s %s", seed, i, j, s.name, s.ring,
     s.aspect, s.aspect2, math.floor(s.x * 65536), math.floor(s.y * 65536), z.civ[1] or 0, z.civ[2] or 0, z.state,
-    z.relation or "-", s.danger, s.haven and 1 or 0, s.star, s.setting, s.wonder or "-")
+    z.relation or "-", s.danger, s.haven and 1 or 0, s.star, s.setting, s.wonder or "-", z.ancient and "A" or "-")
 end
 
 local function kat_lines()

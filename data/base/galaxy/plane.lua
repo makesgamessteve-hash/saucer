@@ -82,17 +82,25 @@ return {
   -- influence zones
   zones = {
     province = 12,           -- cells per province side (120 ly); at most one seat each
-    seat_p = 0.70,           -- the share of provinces that hold a seat (the four round Home always do)
+    seat_p = 0.88,           -- the share of provinces that hold a seat (the four round Home always do)
+    reach_k = 1.35,          -- add-zones-planner: every seat reaches this much further (dead space was ~40%)
+    ancient_p = 0.08,        -- the share of seats whose civ is long gone: an ancient zone of ruins, no traders
     home_min = 0.15,         -- seats of the four Home provinces sit 0.15 to 0.55 of a province out (25 to 93 ly from Home)
     cutoff = 120,            -- a seat reaches no further than this (the 3x3 provinces round a point see it all)
     cohort_rings = 6,        -- open question 7 (default): a new cohort of civs every 6 rings
-    core = 0.6, march = 0.3, fringe = 0.1,
+    core = 0.6, march = 0.3, fringe = 0.06,
     contest = 0.6, contest_min = 0.25,
     -- by social axis (civs/traits.lua): reach in ly and strength factor
     social = {
       hive = { reach = 66, s = 1.0 }, caste = { reach = 70, s = 1.0 }, council = { reach = 58, s = 1.0 },
       nomad = { reach = 72, s = 1.0 }, gestalt = { reach = 130, s = 0.45 }, solitary = { reach = 32, s = 1.6 },
     },
+    -- add-zones-planner (sim/siteplan.lua): sites per system by zone depth (before the ring bonus), the chance of a
+    -- body city and of a relic by depth, and the free share of derelicts from outside the zone
+    sites = { core = 4, march = 3, fringe = 3, dead = 2 },
+    city = { core = 70, march = 50, fringe = 25, dead = 10, ancient = 35 },
+    relic = { core = 30, march = 25, fringe = 40, dead = 45, ancient = 70 },
+    free = 2,
     -- tech focus -> the aspect it thrives in
     domain_aspect = { gravitics = "weight", optics = "prism", bio = "verdant", fold = "abstract", lithics = "stone",
                       resonance = "hush" },

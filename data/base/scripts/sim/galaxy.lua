@@ -148,10 +148,11 @@ end
 -- the roster civs of a plane system (zone owners first; a dead zone gets one free civ). Later civ cohorts borrow
 -- the roster's civ at the same index until Phase 7 generates their own.
 local function civs_of(seed, stub)
-  local n = #require("sim.civs").universe(seed)
+  local civs = require("sim.civs")
+  local n = #civs.universe(seed)
   local out, seen = {}, {}
   for _, num in ipairs({ stub.zone.civ[1], stub.zone.civ[2] }) do
-    local ci = (num % 16 - 1) % n + 1
+    local ci = civs.roster_of(seed, num)
     if not seen[ci] and (stub.zone.state ~= "dead" or #out == 0) then
       out[#out + 1] = ci
       seen[ci] = true
@@ -189,7 +190,9 @@ function M.sector(seed, id)
             depth = stub.ring, ring = stub.ring, aspect = stub.aspect, plane = true,
             -- add-aspects: what sim/aspects.lua and sim/settings.lua read
             flavour = stub.flavour, strength = stub.strength, purity = stub.purity, tier = stub.tier, veil = stub.veil,
-            star = stub.star, setting = stub.setting }
+            star = stub.star, setting = stub.setting,
+            -- add-zones-planner: the zone the site planner (sim/siteplan.lua) and the map read
+            zone = stub.zone, haven = stub.haven, wonder = stub.wonder }
   end
   sys_memo.t[id] = out
   sys_memo.n = sys_memo.n + 1
@@ -447,6 +450,10 @@ function M.rows(state, p, ctx)
   -- add-aspects: a plane system's mild hazard, said where you choose the next jump
   local hz = require("sim.aspects").hazard(state.seed, cur)
   if hz then rows[#rows + 1] = { text = require("sim.aspects").describe(hz), enabled = false } end
+  -- add-zones-planner: who holds this system (plane systems only, so the legacy rows stay where they were)
+  if here.plane and here.zone then
+    rows[#rows + 1] = { text = "Zone: " .. require("view.map").zone_label(state.seed, here.zone), enabled = false }
+  end
   local j = state.jump
   if j then
     local target = M.sector(state.seed, j.to)
@@ -504,7 +511,8 @@ function M.rows(state, p, ctx)
   return rows
 end
 -- the star map's zoom levels: light years from the centre to the edge of the map box
-M.ZOOMS = { { name = "Reach", ly = 40 }, { name = "Region", ly = 120 } }
+M.ZOOMS = { { name = "Reach", ly = 40 }, { name = "Region", ly = 120 },
+            { name = "Zones", ly = 120, zones = true } } -- add-zones-planner: who holds the space round you
 -- add-playtest-recs (recommendation 3): what folding to sector `to` means
 -- for this saucer, as warning lines (empty: no warning). It warns once per
 -- danger level above the deepest you have agreed to (p.braved), and the

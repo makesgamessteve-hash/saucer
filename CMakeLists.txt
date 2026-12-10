@@ -342,6 +342,12 @@ if(SAUCER_BUILD_TESTS)
     add_test(NAME replay_${name}_v26_projected COMMAND ${HL} --play tests/fixtures/replays/${name}_v26.srep
              --materials off --hash-skip atlas,plane_hash,version=26 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endforeach()
+  # add-zones-planner: the zone tuning and name marks changed the plane, so its hash in the state (plane_hash) moved;
+  # the VERSION 27 recordings from before it replay with the old plane hash put back: nothing else drifted
+  foreach(name slice_seed42 coop_seed42)
+    add_test(NAME replay_${name}_v27_projected COMMAND ${HL} --play tests/fixtures/replays/${name}_v27.srep
+             --materials off --hash-skip plane_hash=-98651246339562237 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  endforeach()
   # add-material-system: the golden shots need the windowed game, Xvfb and python3 (off by default, run locally)
   option(SAUCER_GOLDEN_SHOTS "add the material golden-shot test (needs the game build, xvfb-run, python3)" OFF)
   if(SAUCER_GOLDEN_SHOTS)

@@ -198,6 +198,9 @@ describe("the plane under the game", function()
     expect(panel.find(st, p, "Map zoom: Region") ~= nil).to_be(true)
     rows = panel.rows(st, p)
     rows[panel.find(st, p, "Map zoom: Region")].act(st, p)
+    expect(p.panel.zoom).to_be(3)
+    rows = panel.rows(st, p)
+    rows[panel.find(st, p, "Map zoom: Zones")].act(st, p)
     expect(p.panel.zoom).to_be(1)
     -- picking a plane system proposes the jump
     local first

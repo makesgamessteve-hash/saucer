@@ -216,9 +216,9 @@ local function build(seed, i, j)
   local setting = rng:weighted(wlist(src.settings))
   local p_haven = zone.state == "core" and 0.10 or zone.state == "march" and 0.05 or 0.02
   local haven = not home and hash01(tag(seed, "haven"), i, j) < p_haven
-  local p_wonder = ring >= 3 and 0.015 * tier * (asp.veil and 2 or 1) + (zone.state == "dead" and 0.03 or 0) or 0
+  local p_wonder = ring >= 3 and 0.015 * tier * (asp.veil and 2 or 1) + ((zone.state == "dead" or zone.ancient) and 0.03 or 0) or 0
   local wonder = p_wonder > 0 and hash01(tag(seed, "wonder"), i, j) < p_wonder and A[asp.top].id or nil
-  local mark = asp.s >= 0.35 and A[asp.top].mark or "C"
+  local mark = flavour and A[flavour].mark or "C" -- add-zones-planner: the aspect that drives the look names it
   local num = 10 + (saucer.hash64(tag(seed, "name"), i, j) >> 1) % 90
   return {
     key = M.key(i, j), i = i, j = j, x = x, y = y, d = d, home = home,
