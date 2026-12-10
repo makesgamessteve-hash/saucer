@@ -11,6 +11,7 @@ local M = {}
 M.RETREAT_HULL = 30
 
 local function tune() return data.load("sentries/sentries.lua") end
+M.tune = tune
 
 function M.ensure(ship)
   ship.hull = ship.hull or 100
@@ -101,12 +102,13 @@ function M.retreat(state, p, trader_pos)
   p.latched_by = nil
   p.retreats = (p.retreats or 0) + 1
   M.bill(state, p)
+  -- add-havens-debt: the limp reserve: a tow never leaves you under the Charge of one Tier-1 jump
+  ship.charge = math.max(ship.charge, require("sim.haven").reserve())
   return cache
 end
 
--- add-playtest-recs (recommendation 7): at danger 2+ a Fold Retreat costs a
--- tow bill. Credits first; the rest comes out of the Charge (never below 0,
--- never anything else). -> credits paid, Charge taken
+-- add-playtest-recs (recommendation 7): a Fold Retreat costs a tow bill. Credits first; add-havens-debt: the rest
+-- becomes tow debt at danger 2 and up (sim/haven.lua), never Charge. -> credits paid, 0
 function M.bill(state, p)
   local g = require("sim.galaxy").sector(state.seed, state.sector_id or 1)
   local bill = (tune().retreat_bill or {})[g and g.danger or 1] or 0
@@ -121,12 +123,13 @@ function M.bill(state, p)
   if bill <= 0 then return 0, 0 end
   local paid = math.min(p.credits or 0, bill)
   p.credits = (p.credits or 0) - paid
-  -- add-fun-fixes: in a home (danger 1) sector the tow is credits only; a broke pilot keeps the Charge to fly
-  local chg = (g and g.danger or 1) <= 1 and 0 or math.min(p.ship.charge, bill - paid)
-  p.ship.charge = p.ship.charge - chg
+  -- add-havens-debt: the unpaid part becomes tow debt, never Charge (in home space, danger 1, it is forgiven as
+  -- before); the Charge is never taken
+  local owed = (g and g.danger or 1) <= 1 and 0 or bill - paid
+  if owed > 0 then p.debt = (p.debt or 0) + owed end
   p.bills = (p.bills or 0) + paid
-  p.last_bill = { bill = bill, paid = paid, charge = chg }
-  return paid, chg
+  p.last_bill = { bill = bill, paid = paid, charge = 0, debt = owed }
+  return paid, 0
 end
 
 return M

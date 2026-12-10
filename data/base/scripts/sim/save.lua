@@ -38,7 +38,9 @@ M.WORLD_KEYS = { "traders", "nests", "caches", "vault", "clock", "locks", "grids
                  -- plane-under-the-game (VERSION 27): the revealed and visited cells of the plane
                  "atlas",
                  -- add-story-pull: the discovery log, the atlas pages' rewards and the pacing director
-                 "atlas_log", "pacing" }
+                 "atlas_log", "pacing",
+                 -- add-havens-debt: the lit Relay beacons
+                 "relays" }
 
 local copy = diff.copy
 M.copy = copy

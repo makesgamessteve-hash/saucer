@@ -312,7 +312,9 @@ function M.ready(state, p)
   if ship.morph then return false, "reshaping" end
   if p.site ~= 0 then return false, "inside a site" end
   if p.holo_run then return false, "in the holodeck" end
-  if ship.charge < M.core(p).charge then return false, "low Charge" end
+  -- add-havens-debt: the jump's own cost (a lit Relay beacon at either end cuts it)
+  local to = state.jump and state.jump.to
+  if ship.charge < (to and require("sim.haven").jump_charge(state, p, to) or M.core(p).charge) then return false, "low Charge" end
   return true
 end
 
@@ -502,8 +504,9 @@ function M.rows(state, p, ctx)
   local here = M.sector(state.seed, cur)
   local asp = here.aspect and plane.aspect_list()[here.aspect].name or "Commons"
   -- (short enough for one panel line: R ring, d danger, T Fold Core tier and its reach)
-  local rows = { { text = string.format("Here: %s R%d %s d%d T%d %dly", here.name,
-    here.ring or 0, asp, here.danger, p.fold_tier or 1, core.reach), enabled = false,
+  local rows = { { text = string.format("Here: %s R%d %s d%d T%d %dly%s", here.name,
+    here.ring or 0, asp, here.danger, p.fold_tier or 1, core.reach,
+    here.haven and (require("sim.haven").lit(state, cur) and " HAVEN*" or " HAVEN") or ""), enabled = false,
     hint = string.format("Fold Core T%d: %d ly a jump, %d CHG", p.fold_tier or 1, core.reach, core.charge) } }
   -- add-aspects: a plane system's mild hazard, said where you choose the next jump
   local hz = require("sim.aspects").hazard(state.seed, cur)
@@ -538,6 +541,7 @@ function M.rows(state, p, ctx)
     local ck = not s.plane and require("sim.sector").city_of(state.seed, s.id)
     if ck then tags[#tags + 1] = "CITY:" .. ck:sub(6) end
     if require("sim.atlas").visited(state, s) then tags[#tags + 1] = "visited" end
+    if s.haven then tags[#tags + 1] = require("sim.haven").lit(state, s.id) and "HAVEN*" or "HAVEN" end -- add-havens-debt
     local names = {}
     for _, ci in ipairs(s.civs) do names[#names + 1] = civs.get(state.seed, ci).name end
     local ok = not j and e.d <= core.reach

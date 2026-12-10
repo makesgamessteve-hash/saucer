@@ -208,6 +208,9 @@ function M.status_lines(state, p, cols)
     local hot = 0
     for _, it in ipairs(p.hold) do if it.hot then hot = hot + 1 end end
     add(string.format("HOLD %d/%d HOT %d", #p.hold, require("sim.upgrades").hold_slots(p), hot), DIM)
+    if (p.debt or 0) > 0 then -- add-havens-debt
+      add(string.format("TOW DEBT %d C", p.debt), require("sim.haven").over_limit(p) and RED or AMBER)
+    end
     add(string.format("BANK %dc", p.banked_value or 0), DIM)
     if (p.decoys or 0) > 0 then add(string.format("DECOYS %d", p.decoys), DIM) end
     local ml = require("sim.modules").line(p)
@@ -349,10 +352,16 @@ function M.rail(v, state, p, compact)
   v:rect(0, M.RAIL_H - 1, W, 1, { 0.27, 0.35, 0.43, 0.8 })
   local bw = compact and 14 or 28
   local x = 3
+  -- add-havens-debt: the return reserve, a tick on the CHG bar for the Charge to reach the last Haven docked at
+  local rr = state and p.ship and p.mode ~= "foot" and require("sim.haven").return_reserve(state, p)
   for _, b in ipairs(M.bars(state, p)) do
     v:rect(x, 4, 2, 5, b[2])
     v:rect(x + 3, 4, bw, 5, BAR_BG)
     v:rect(x + 3, 4, math.floor(bw * clamp01(b[1]) + 0.5), 5, b[2])
+    if rr and b[3] == "CHG" then
+      local f = clamp01(rr / require("sim.ship").max_charge(p.ship))
+      v:rect(x + 3 + math.floor(bw * f + 0.5), 2, 1, 9, WHITE)
+    end
     x = x + bw + 7
   end
   local c = string.format("%dc", p.credits or 0)
@@ -365,9 +374,13 @@ function M.rail(v, state, p, compact)
   -- add-story-pull: the signal badge (the beacon's strength here, 0 to 5 bars)
   local _, scol, sig = H.signal_line(state)
   if sig and not compact then
-    v:text(x, 3, "SIG", scol)
-    for k = 1, 5 do v:rect(x + 26 + (k - 1) * 3, 10 - k, 2, k, k <= sig and CYAN or BAR_BG) end
-    x = x + 26 + 18
+    -- (add-havens-debt polish: the strength as a digit too, and bars at least 3 px tall, so a weak signal reads)
+    v:text(x, 3, "SIG" .. sig, scol)
+    for k = 1, 5 do
+      local h = k + 2
+      v:rect(x + 34 + (k - 1) * 4, 10 - h, 3, h, k <= sig and CYAN or BAR_BG)
+    end
+    x = x + 34 + 24
   end
   local cols = math.max(0, (W - 4 - x) // 8)
   local where = H.status(p, state) or ""

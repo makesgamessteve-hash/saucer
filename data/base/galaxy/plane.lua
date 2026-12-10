@@ -13,6 +13,9 @@ return {
   ring_k = 8,                -- ring(d) = floor(sqrt(d / ring_k)): R1 8-32, R2 32-72, R3 72-128, R4 128-200, R5 200-288 ...
   veil_every = 7,            -- rings 7, 14, 21 ... blur all nine aspects
   heart_ring = 5,            -- open question 1 (default): the Heart lies in ring 5
+  -- add-havens-debt (Phase 5): the Haven lattice: one Haven in every block x block of cells, the block widening with
+  -- the ring (cell centre): { up to ring, block }. Home is its block's Haven.
+  havens = { { 6, 3 }, { 9, 4 }, { math.huge, 5 } },
   danger_max = 3,            -- open question 4 (default): danger stays capped at 3
   hazards = true,            -- open question 5 (default): mild aspect hazards on
   cache = 2048,              -- stubs memoised at most (evicting changes speed, never results)

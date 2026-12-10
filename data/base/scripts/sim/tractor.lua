@@ -194,9 +194,10 @@ function M.candidates(state, p, site_idx, ruin)
     end
   end
   for i, c in ipairs(state.caches or {}) do
-    if c.site == site_idx and c.owner == p.record_index and #c.items > 0 then
+    -- add-havens-debt: a Drift Gleaning is a cache with no owner: anyone's
+    if c.site == site_idx and (c.owner == p.record_index or (c.glean and c.owner == nil)) and #c.items > 0 then
       out[#out + 1] = { key = "cache:" .. i, kind = "cache", index = i, pos = c.pos,
-        item = { name = string.format("Cache (%d item%s)", #c.items, #c.items == 1 and "" or "s"), size = 1, value = 0,
+        item = { name = string.format("%s (%d item%s)", c.glean and "Drift Gleaning" or "Cache", #c.items, #c.items == 1 and "" or "s"), size = 1, value = 0,
                  type = "cache", ident = true } }
     end
   end

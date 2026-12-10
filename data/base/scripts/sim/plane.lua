@@ -179,8 +179,51 @@ local function danger_of(ring, tier, asp, zone, haven)
   return clamp(d, 1, T.danger_max)
 end
 
+-- add-havens-debt (endless plane Phase 5): the Haven lattice. The plane is cut into blocks of block x block cells
+-- (3 out to ring 6, 4 to ring 9, then 5; the band of a cell is the ring of its centre); in each block the existing
+-- cell of that band with the lowest hash holds the Haven, and Home's block has Home. So a Haven is always within
+-- 2 Tier-1 jumps out to ring 6. Pure: cell existence and a hash.
+function M.haven_block(i, j)
+  local C = M.tune().cell
+  local r = M.ring(sqrt((i * C) * (i * C) + (j * C) * (j * C)))
+  for _, b in ipairs(M.tune().havens) do if r <= b[1] then return b[2] end end
+  return 5
+end
+local haven_memo = { seed = nil, n = 0, t = {} }
+-- haven_of_block(seed, i, j) -> the Haven cell i, j of the block holding cell (i, j) (nil when none exists)
+function M.haven_of_block(seed, i, j)
+  local s = M.haven_block(i, j)
+  local bi, bj = floor(i / s), floor(j / s)
+  if haven_memo.seed ~= seed or haven_memo.n >= 4096 then haven_memo = { seed = seed, n = 0, t = {} } end
+  local key = s .. ":" .. bi .. ":" .. bj
+  local hit = haven_memo.t[key]
+  if hit == nil then
+    hit = false
+    local best
+    for dj = 0, s - 1 do
+      for di = 0, s - 1 do
+        local ci, cj = bi * s + di, bj * s + dj
+        if M.haven_block(ci, cj) == s and M.exists(seed, ci, cj) then
+          if ci == 0 and cj == 0 then best, hit = -1, { 0, 0 } end
+          local h = saucer.hash64(tag(seed, "haven"), ci, cj) >> 1
+          if not best or h < best then best, hit = h, { ci, cj } end
+        end
+      end
+    end
+    haven_memo.t[key] = hit
+    haven_memo.n = haven_memo.n + 1
+  end
+  if not hit then return nil end
+  return hit[1], hit[2]
+end
+function M.is_haven(seed, i, j)
+  local hi, hj = M.haven_of_block(seed, i, j)
+  return hi == i and hj == j
+end
+
 local stub_cache = { seed = nil, n = 0, t = {} }
 function M.reset()
+  haven_memo = { seed = nil, n = 0, t = {} }
   stub_cache = { seed = nil, n = 0, t = {} }
   raw_cache = { seed = nil, n = 0, t = {} }
   tags = { seed = nil }
@@ -214,8 +257,7 @@ local function build(seed, i, j)
   end
   local star = rng:weighted(wlist(src.stars))
   local setting = rng:weighted(wlist(src.settings))
-  local p_haven = zone.state == "core" and 0.10 or zone.state == "march" and 0.05 or 0.02
-  local haven = not home and hash01(tag(seed, "haven"), i, j) < p_haven
+  local haven = not home and M.is_haven(seed, i, j) -- add-havens-debt: the Haven lattice
   local p_wonder = ring >= 3 and 0.015 * tier * (asp.veil and 2 or 1) + ((zone.state == "dead" or zone.ancient) and 0.03 or 0) or 0
   local wonder = p_wonder > 0 and hash01(tag(seed, "wonder"), i, j) < p_wonder and A[asp.top].id or nil
   local mark = flavour and A[flavour].mark or "C" -- add-zones-planner: the aspect that drives the look names it

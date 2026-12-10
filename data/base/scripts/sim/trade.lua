@@ -87,6 +87,8 @@ function M.sell(state, p, trader_idx, uid)
   if not price then return false, "not for sale" end
   items.remove(p, uid)
   p.credits = (p.credits or 0) + price
+  -- add-havens-debt: half of every sale pays off tow debt
+  if p.debt then p.debt_repaid = require("sim.haven").repay(p, price) end
   p.sold = (p.sold or 0) + 1
   M.saturate(state, trader_idx, M.key(it))
   return true, price, it

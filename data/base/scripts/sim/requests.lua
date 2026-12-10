@@ -221,9 +221,19 @@ function M.rows(state, p, ti, ctx)
   local tiers = galaxy.tune().core
   local nxt = tiers[(p.fold_tier or 1) + 1]
   if nxt then
-    local ok = (p.credits or 0) >= nxt.price and M.rep(state, p, ti) >= nxt.rep
+    -- add-havens-debt: T4 to T6 need a wonder's aspect part; tow debt past its limit blocks the upgrade
+    local hv = require("sim.haven")
+    local part = nxt.part and hv.has_part(p, nxt.part)
+    local ok = (p.credits or 0) >= nxt.price and M.rep(state, p, ti) >= nxt.rep and (not nxt.part or part ~= nil)
+      and not hv.over_limit(p)
+    local needs = M.level(nxt.rep) .. (nxt.part and (" and a wonder " .. nxt.part) or "")
+    if hv.over_limit(p) then needs = needs .. string.format(" (tow debt %d c: sell to repay)", p.debt) end
     rows[#rows + 1] = { text = string.format("Fold Core tier %d (%d ly) - %d c, needs %s", (p.fold_tier or 1) + 1,
-      nxt.reach, nxt.price, M.level(nxt.rep)), enabled = ok, act = function(st, pl)
+      nxt.reach, nxt.price, needs), enabled = ok, act = function(st, pl)
+        if nxt.part then
+          local it = hv.has_part(pl, nxt.part)
+          if it then require("sim.items").remove(pl, it.uid) end
+        end
         pl.credits = pl.credits - nxt.price
         pl.fold_tier = (pl.fold_tier or 1) + 1
         ctx.msg(st, pl, string.format("Fold Core upgraded: tier %d", pl.fold_tier))

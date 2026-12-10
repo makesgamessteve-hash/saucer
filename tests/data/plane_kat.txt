@@ -9,7 +9,7 @@
 42 22 -11 F5-25 5 5 4 14560792 -7284476 8 18 march - 3 0 white ring_edge - -
 42 -2 -25 H5-87 5 3 4 -1146938 -16453702 5 3 core - 3 0 dwarf comet - -
 42 -26 28 V6-36 6 9 8 -17050058 18480724 7 0 march - 3 1 orange moon - -
-42 11 14 A4-24 4 7 6 7167386 9340712 1 8 fringe - 3 0 blue lagrange - -
+42 11 14 A4-24 4 7 6 7167386 9340712 1 8 fringe - 3 1 blue lagrange - -
 42 -13 0 none
 42 24 -14 F5-74 5 4 5 15779244 -9239360 18 8 march - 3 0 dwarf rogue - -
 42 0 -28 W5-52 5 3 4 -158064 -18192040 5 19 march - 3 0 blue ring_gap - -
@@ -20,7 +20,7 @@
 42 2 -31 W6-73 6 3 4 1381880 -20236720 19 5 march - 3 0 dwarf binary - -
 42 -22 22 V6-17 6 9 8 -14600356 14611480 7 22 fringe - 3 1 young moon - -
 42 15 8 none
-42 -9 -6 E3-46 3 2 1 -5755782 -3775164 1 6 dead - 2 0 redgiant hot_jupiter - -
+42 -9 -6 E3-46 3 2 1 -5755782 -3775164 1 6 dead - 1 1 redgiant hot_jupiter - -
 42 28 -20 none
 42 4 33 none
 42 -20 19 none
@@ -60,16 +60,16 @@
 42 27109 -452019 W752-35 752 3 4 17766080158 -296235296994 2001 2003 fringe - 3 0 dwarf binary - -
 42 35028 -556748 W835-83 835 3 4 22956123144 -364870344428 2232 2227 march - 3 0 blue terminator - -
 42 42947 -661477 none
-42 50866 -766206 W979-43 979 3 4 33335498068 -502140631278 2612 2609 fringe - 3 0 dwarf ring_gap weight -
+42 50866 -766206 W979-43 979 3 4 33335498068 -502140631278 2612 2609 fringe - 3 1 dwarf ring_gap weight -
 42 58785 -870935 W1044-42 1044 3 4 38525503470 -570775864874 2772 2789 fringe - 3 0 dwarf terminator - -
-hash 42 -5798689690358144296
+hash 42 -670094236561807433
 7 -30 -33 H7-56 7 3 4 -19663962 -21686856 21 19 march trade 3 0 none comet - A
 7 7 20 T5-61 5 8 9 4491262 13002716 1 5 fringe - 3 0 orange ring_edge - A
 7 -17 6 E4-66 4 1 2 -11138402 4119966 1 5 dead - 3 0 young hot_jupiter - -
 7 20 -8 P5-94 5 6 7 13095686 -5057402 8 2 march - 3 0 young ring_gap - -
 7 -4 -22 H5-79 5 4 3 -2700118 -14322988 5 7 fringe - 3 0 red rogue - -
 7 -28 31 none
-7 9 17 T4-77 4 8 9 5790810 10956938 3 2 fringe - 3 0 orange planet - -
+7 9 17 T4-77 4 8 9 5790810 10956938 3 2 fringe - 3 1 orange planet - -
 7 -15 3 none
 7 22 -11 P5-62 5 6 5 14442538 -7325762 23 8 core ignorance 3 0 blue nebula - -
 7 -2 -25 F5-83 5 4 5 -1147682 -16458040 7 5 fringe - 3 0 dwarf rogue - -
@@ -80,12 +80,12 @@ hash 42 -5798689690358144296
 7 0 -28 none
 7 -24 25 E6-40 6 1 9 -15802764 16329364 24 20 march - 3 0 red hot_jupiter - -
 7 13 11 T4-55 4 7 8 8339176 7343840 3 8 fringe - 3 0 orange planet - -
-7 -11 -3 S3-24 3 2 3 -7083920 -1797792 4 8 fringe - 2 0 yellow lagrange - -
+7 -11 -3 S3-24 3 2 3 -7083920 -1797792 4 8 fringe - 1 1 yellow lagrange - -
 7 26 -17 none
 7 2 -31 F6-45 6 4 5 1392032 -20279608 7 22 fringe - 3 0 white comet - -
 7 -22 22 E6-69 6 1 9 -14281252 14544688 24 20 march - 3 0 redgiant binary - -
 7 15 8 A4-23 4 7 8 9685440 5260670 8 5 dead - 3 0 white ring_gap - -
-7 -9 -6 W3-61 3 3 2 -5998530 -3996894 8 4 fringe - 2 0 dwarf terminator - -
+7 -9 -6 W3-61 3 3 2 -5998530 -3996894 8 4 fringe - 1 1 dwarf terminator - -
 7 28 -20 none
 7 4 33 V6-90 6 9 8 2644792 21473586 18 23 march - 3 0 orange moon verdant -
 7 -20 19 E5-37 5 1 9 -13293104 12537364 24 20 march - 3 0 redgiant hot_jupiter - -
@@ -95,7 +95,7 @@ hash 42 -5798689690358144296
 7 6 30 T6-40 6 8 9 3843318 19759914 18 1 core - 3 0 white hot_jupiter - -
 7 -18 16 E5-44 5 1 9 -11785128 10666978 24 5 fringe - 3 0 young hot_jupiter - -
 7 19 2 A4-28 4 7 6 12287572 1456172 8 5 fringe - 3 0 white binary - -
-7 -5 -12 H4-34 4 4 3 -3160772 -7954224 5 8 fringe - 3 0 none rogue - -
+7 -5 -12 H4-34 4 4 3 -3160772 -7954224 5 8 fringe - 3 1 none rogue - -
 7 -29 -26 W6-44 6 3 2 -19011824 -16894460 8 19 march war 3 0 dwarf binary - -
 7 8 27 T5-57 5 8 9 5107034 17864682 18 1 fringe - 3 0 orange trojan - -
 7 -16 13 E5-86 5 1 2 -10294522 8501308 24 5 dead - 3 0 red binary - -
@@ -109,8 +109,8 @@ hash 42 -5798689690358144296
 7 -25 -32 W7-13 7 3 4 -16492114 -20828822 19 23 march - 3 0 blue terminator - -
 7 12 21 T5-39 5 8 9 7702986 13717218 3 1 fringe - 3 0 yellow ring_edge - -
 7 -12 7 E4-28 4 1 2 -7746270 4512898 4 8 dead - 3 0 redgiant binary - -
-7 25 -7 P5-19 5 6 7 16331056 -4553548 8 2 march ignorance 3 0 white ring_gap - -
-7 1 -21 F5-53 5 4 5 532846 -13895652 5 7 fringe - 3 0 white comet - -
+7 25 -7 P5-19 5 6 7 16331056 -4553548 8 2 march ignorance 3 1 white ring_gap - -
+7 1 -21 F5-53 5 4 5 532846 -13895652 5 7 fringe - 3 1 white comet - -
 7 -60000 700000 V937-47 937 9 1 -39321426108 458752011454 2504 2500 march - 3 0 young lagrange - -
 7 -52081 595271 V864-82 864 9 8 -34131826090 390116939864 2305 2310 fringe - 3 0 young moon - -
 7 -44162 490542 none
@@ -127,4 +127,4 @@ hash 42 -5798689690358144296
 7 42947 -661477 F910-82 910 4 5 28145695046 -433505508646 2419 2417 core - 3 0 blue comet - -
 7 50866 -766206 none
 7 58785 -870935 H1044-28 1044 4 5 38525427012 -570776060522 2774 2787 dead - 3 0 red rogue - -
-hash 7 -2516431129122597734
+hash 7 -5729149154827886140

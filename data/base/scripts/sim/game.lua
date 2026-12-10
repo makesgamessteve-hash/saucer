@@ -439,13 +439,18 @@ function M.warm_jump(state, dt)
   warm.done = true
 end
 
-function M.enter_sector(state, to)
+function M.enter_sector(state, to, tow)
   local from_id = state.sector_id or 1
+  -- add-havens-debt: what the jump costs each saucer (a lit relay at either end cuts it; a tow is free)
+  local cost = {}
+  for i, p in ipairs(state.players) do cost[i] = tow and 0 or require("sim.haven").jump_charge(state, p, to) end
   coop.undock_all(state, ctx_fns)
   galaxy.stash(state)
   local info = galaxy.sector(state.seed, to)
+  local first_visit = not atlas.visited(state, info)
   local next_sector = sector.generate(state.seed, to, info)
-  local fresh = { traders = trade.new_traders(next_sector), nests = {}, caches = {}, locks = {}, grids = {},
+  -- add-havens-debt: a system's Drift Gleaning waits near arrival the first time its world is made
+  local fresh = { traders = trade.new_traders(next_sector), nests = {}, caches = { require("sim.haven").gleaning(state.seed, to, next_sector) }, locks = {}, grids = {},
                   vault = to == 1 and { pos = vec.copy(next_sector.vault.pos), taken = false } or false,
                   decoys = {}, gifts = {}, lockdowns = {}, twins = {} }
   galaxy.unstash(state, to, fresh)
@@ -459,7 +464,7 @@ function M.enter_sector(state, to)
   local n = #state.players
   for i, p in ipairs(state.players) do
     local ship = p.ship
-    ship.charge = math.max(0, ship.charge - galaxy.core(p).charge)
+    ship.charge = math.max(0, ship.charge - cost[i])
     ship.pos = galaxy.formation(state.sector, i, n)
     local d = vec.sub(state.sector.trader.pos, ship.pos)
     ship.yaw = saucer.math.atan2(d[1], d[3])
@@ -477,6 +482,17 @@ function M.enter_sector(state, to)
     local hz = aspects.hazard(state.seed, to)
     if hz then msg(state, p, aspects.describe(hz)) end
     if info.heart and mystery.active(state.mystery) then msg(state, p, "The Heart site looms ahead. Its core waits for the Heart Key.") end
+    -- add-havens-debt: a Haven, its Drift Gleaning and a wonder's aspect part
+    if tow then msg(state, p, string.format("TOWED to the Haven %s: the trader there repairs you; pay your debt by selling.", info.name)) end
+    if info.haven and not tow then msg(state, p, "A Haven: a safe dock, repairs, and a Relay beacon to light by docking.") end
+    if to ~= 1 and first_visit then msg(state, p, "Drift Gleaning near arrival: free salvage, no sentries (beam it up).") end
+    local part = first_visit and require("sim.haven").part_of(state.seed, to)
+    if part then
+      local it = items.stamp(p, part, 1, nil)
+      p.hold[#p.hold + 1] = it
+      msg(state, p, string.format("The wonder yields a %s: a Fold Core part (T%d).", it.name,
+        ({ lens = 4, keel = 5, knot = 6 })[it.part]))
+    end
     fx(state, p, "grow")
   end
   saucer.events.emit({ type = "fold_jump", to = to })
@@ -983,12 +999,13 @@ function M.pick_up(state, p, cand, site_idx)
     local got = 0
     while #c.items > 0 and #p.hold < upgrades.hold_slots(p) do
       local it = table.remove(c.items, 1)
-      it.hot = true
+      if not it.uid then it = items.stamp(p, it, 1, nil) end -- add-havens-debt: a Drift Gleaning's finds
+      it.hot = not c.glean
       p.hold[#p.hold + 1] = it
       got = got + 1
     end
     if #c.items == 0 then table.remove(state.caches, cand.index) end
-    msg(state, p, string.format("Recovered %d item%s from your cache", got, got == 1 and "" or "s"))
+    msg(state, p, string.format(c.glean and "Gleaned %d item%s from the drift: sell them at any trader" or "Recovered %d item%s from your cache", got, got == 1 and "" or "s"))
     fx(state, p, "pickup")
   elseif cand.kind == "fold_anchor" then
     -- add-fold-annex: a relic vault's fold anchor. It is not sold.
@@ -1228,6 +1245,12 @@ local function world_step(state, p, dt)
   local docked = trade.docked_at(state, p)
   if docked and not p.docked then
     p.last_trader = docked
+    -- add-havens-debt: docking at a Haven lights its Relay beacon and marks it as the way home
+    local hv = require("sim.haven")
+    if (state.sector_id or 1) ~= 1 and hv.is_haven(state.seed, state.sector_id or 1) then -- (Home: the default)
+      p.last_haven = state.sector_id or 1
+      if hv.light(state, state.sector_id or 1) then msg(state, p, "Relay beacon lit: jumps from and to this Haven cost 40% less Charge.") end
+    end
     local tr = (state.sector.traders or {})[docked]
     msg(state, p, string.format("Docked at the %s. Walk to the trade terminal to sell.", tr and tr.outpost and "city outpost" or "trader"))
     fx(state, p, "bank")
@@ -1240,7 +1263,17 @@ local function world_step(state, p, dt)
     local from = p.site
     local cache = hull.retreat(state, p, trader_pos(state, p))
     p.site = M.site_at(ship.pos)
-    msg(state, p, "FOLD RETREAT: the hull gave out and you folded back to the trader.")
+    -- add-havens-debt: alone, a retreat outside a Haven tows you on to the nearest one (free of Charge); in co-op
+    -- the party stays together at this trader
+    local hv = require("sim.haven")
+    local here = state.sector_id or 1
+    local tow_to
+    if #state.players == 1 and not hv.is_haven(state.seed, here) and not state.jump then
+      tow_to = hv.nearest(state.seed, here)
+      if tow_to == here then tow_to = nil end
+    end
+    msg(state, p, tow_to and string.format("FOLD RETREAT: the hull gave out; you are TOWED to the Haven %s.",
+      galaxy.sector(state.seed, tow_to).name) or "FOLD RETREAT: the hull gave out and you folded back to the trader.")
     if (p.retreat_lost or 0) > 0 then
       msg(state, p, string.format("The fold tore away %d hot item%s for good.", p.retreat_lost, p.retreat_lost == 1 and "" or "s"))
     end
@@ -1252,11 +1285,16 @@ local function world_step(state, p, dt)
     end
     if p.last_bill then
       local b = p.last_bill
-      msg(state, p, b.charge > 0 and string.format("Tow bill %d c: you paid %d c and %d Charge.", b.bill, b.paid, b.charge // 1)
+      msg(state, p, (b.debt or 0) > 0 and string.format("Tow bill %d c: you paid %d c, %d c is tow debt (debt %d c; half of each sale repays it).",
+        b.bill, b.paid, b.debt, p.debt or 0)
         or string.format("Tow bill: %d c for the fold-back at danger %d.", b.bill, galaxy.sector(state.seed, state.sector_id or 1).danger))
     end
     msg(state, p, "The hull mends slowly in open space; the trade terminal repairs it at once.")
     fx(state, p, "grow")
+    if tow_to then
+      M.enter_sector(state, tow_to, true)
+      p.site = 0
+    end
   end
   local m = state.mystery
   if p.site == 0 and m.vault_revealed and not m.vault_open and state.vault and vec.dist(ship.pos, state.vault.pos) < 80 then

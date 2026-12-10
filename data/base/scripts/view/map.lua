@@ -125,6 +125,13 @@ function M.draw(v, state, x, y, w, h, viewer)
             if not atlas.visited(state, s) then col = { col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1 } end
             local sz = s.plane and 2 or 3
             v:rect(p[1] - sz, p[2] - sz, sz * 2 + 1, sz * 2 + 1, col)
+            if s.haven then -- add-havens-debt: a Haven wears a green ring (white once its relay is lit)
+              local hc = require("sim.haven").lit(state, s.id) and WHITE or GREEN
+              v:rect(p[1] - sz - 2, p[2] - sz - 2, sz * 2 + 5, 1, hc)
+              v:rect(p[1] - sz - 2, p[2] + sz + 2, sz * 2 + 5, 1, hc)
+              v:rect(p[1] - sz - 2, p[2] - sz - 2, 1, sz * 2 + 5, hc)
+              v:rect(p[1] + sz + 2, p[2] - sz - 2, 1, sz * 2 + 5, hc)
+            end
             if res[s.id] and state.tick % 40 < 28 then
               v:rect(p[1] - 4, p[2] - 4, 9, 1, s.heart and PINK or AMBER)
               v:rect(p[1] - 4, p[2] + 4, 9, 1, s.heart and PINK or AMBER)
@@ -166,10 +173,10 @@ function M.draw(v, state, x, y, w, h, viewer)
         end
       end
     end
-    if w >= 260 then
-      local lbl = (cone.kind == "heart" and "HEART " or "CLUE ") .. require("sim.beacon").words(cone)
-      v:text(x + w - 4 - #lbl * 8, y + 2, lbl, col)
-    end
+    -- the bearing and ring band: beside the title on a wide map, under it on the game's narrow map panel
+    local lbl = (cone.kind == "heart" and "HEART " or "CLUE ") .. require("sim.beacon").words(cone)
+    if w >= 260 then v:text(x + w - 4 - #lbl * 8, y + 2, lbl, col)
+    else v:text(x + 4, y + 12, require("sim.beacon").words(cone):sub(1, (w - 8) // 8), col) end
   end
   local j = state.jump
   if j then

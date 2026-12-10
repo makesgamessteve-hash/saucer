@@ -83,7 +83,7 @@ end
 
 -- how urgent a message is: 3 = act now, 2 = advice, 1 = news
 local URGENT = { "LOCKED", "CLAMPED", "THE WARDEN", "FOLD RETREAT", "LOCKDOWN", "TAGGED", "SITE ALARM", "latched on", "pocket is light",
-                 "CRITICAL", "HARDCORE" }
+                 "CRITICAL", "HARDCORE", "is tow debt" }
 local ADVICE = { "TIP:", "Wait:", "Tow bill", "stirs", "Snatcher", "Clamp", "Fold jump waiting" }
 function M.urgency(text)
   for _, k in ipairs(URGENT) do if text:find(k, 1, true) then return 3 end end
