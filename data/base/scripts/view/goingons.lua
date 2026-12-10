@@ -182,21 +182,26 @@ function M.pose(k, c, r, sd, t, eye)
       mesh("eye", pos, 40 * u, yaw, pitch, 0, { blink, blink, blink, 1 })
     end
   elseif k == "veil" then
-    -- add-civ-cohorts: curtains in all nine aspect hues, slowly folding round the station, and rings drifting up
-    local hues = require("view.map").ASPECT
-    for i = 0, 26 do
-      local a = i / 27 * sm.tau + t * 0.02
-      local hue = hues[i % #hues + 1]
-      local sway = sm.sin(t * 0.25 + i * 0.9) * r * 0.2
-      local g = 0.5 + 0.5 * sm.sin(t * 0.4 + i * 0.6)
-      bb("slit", P(c, sm.cos(a) * (R * 1.6 + sway), r * (0.6 + 0.5 * sm.sin(i * 1.3)), sm.sin(a) * (R * 1.6 + sway)), r * 0.8,
-        { hue[1], hue[2], hue[3], 0.25 + 0.35 * g })
+    -- add-civ-cohorts: the Veil's curtains: nine upright rings, one per aspect hue, standing round the station and
+    -- slowly turning, sparks drifting along them, and rings of colour rising through (over-bright, so the fog
+    -- cannot grey them)
+    local hues = M.VEIL_HUES
+    local G = 1
+    for i = 0, 8 do
+      local a = i / 9 * sm.tau + t * 0.015
+      local hue = hues[i + 1]
+      local g = 0.6 + 0.4 * sm.sin(t * 0.3 + i * 0.7)
+      local d = R * 1.5
+      out[#out + 1] = { ring = true, pos = P(c, sm.cos(a) * d, r * 0.3, sm.sin(a) * d), size = r * (0.9 + 0.15 * sm.sin(i * 1.7)),
+                        yaw = -a, pitch = math.pi / 2, tint = { hue[1] * G, hue[2] * G, hue[3] * G, 0.9 * g } }
+      bb("flare", P(c, sm.cos(a) * d, r * (0.3 + 0.8 * sm.sin(t * 0.2 + i)), sm.sin(a) * d), r * 0.25,
+        { hue[1], hue[2], hue[3], 0.8 })
     end
     for i = 0, 2 do
       local q = ((t * 0.03 + i / 3) % 1)
       local hue = hues[(i * 3 + math.floor(t * 0.1)) % #hues + 1]
       out[#out + 1] = { ring = true, pos = P(c, 0, -r * 0.5 + q * r * 2.5, 0), size = R * (1.6 + 0.4 * q), yaw = t * 0.05,
-                        tint = { hue[1] * 2, hue[2] * 2, hue[3] * 2, 0.6 * (1 - q) } }
+                        tint = { hue[1] * G, hue[2] * G, hue[3] * G, 0.95 * (1 - q) } }
     end
   elseif k == "double_orbit" then
     for i = 0, 9 do
@@ -333,6 +338,10 @@ function M.wonder_pose(w, t, eye)
   bb("flare", c, s * 1.8, { hue[1], hue[2], hue[3], 0.75 })
   return out
 end
+-- the Veil's nine curtain colours: the aspect hues pushed to full saturation (a ring's tint is clamped, so an
+-- over-bright pale hue would read white)
+M.VEIL_HUES = { { 1, 0.35, 0.05 }, { 1, 0.75, 0.2 }, { 0.6, 0.2, 1 }, { 0.2, 0.45, 1 }, { 0.1, 1, 0.9 },
+                { 0.3, 1, 0.2 }, { 1, 0.15, 0.6 }, { 0.15, 0.8, 1 }, { 1, 1, 0.3 } }
 M.GLOW = 2.6 -- add-civ-cohorts: how far over white a wonder's glaze and halos go (the fog greys anything dimmer)
 M.HUE = { ember = { 1, 0.5, 0.15 }, stone = { 1, 0.75, 0.45 }, weight = { 1, 0.8, 0.4 }, hush = { 0.6, 0.7, 1 },
           frost = { 0.6, 0.9, 1 }, prism = { 0.75, 0.55, 1 }, abstract = { 1, 0.75, 0.25 }, tide = { 0.5, 0.75, 1 },

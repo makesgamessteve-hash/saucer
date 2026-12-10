@@ -42,3 +42,10 @@ Every wonder SHALL be glazed and ringed over-bright in its own hue so the space 
 #### Scenario: wonder colour
 - **WHEN** `tests/lua/cohorts_spec.lua` runs "glazes and rings every wonder over-bright in its own hue"
 - **THEN** it passes
+
+### Requirement: Bounded ruin and city meshes
+The renderer SHALL free the meshes of ruin and city sets that have gone unused (keeping every set drawn recently), so a long trip through many systems never runs the engine out of meshes, and a freed set SHALL rebuild identically when needed again.
+
+#### Scenario: a long trip
+- **WHEN** `tests/lua/cohorts_spec.lua` runs "frees the meshes of ruins and cities left behind, so many far systems never run the engine out"
+- **THEN** it passes

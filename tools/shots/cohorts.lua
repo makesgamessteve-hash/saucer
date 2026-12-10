@@ -28,26 +28,9 @@ local function shoot(name, wait)
   T.screenshot(D .. name)
   T.wait(2)
 end
--- live engine meshes (the engine holds at most 4096), printed per system so a leak shows
-local live = 0
-local mb, mf = saucer.mesh.build, saucer.mesh.free
-local hist = {}
-saucer.mesh.build = function(def, ...)
-  live = live + 1
-  local q = def and def.parts and def.parts[1]
-  local key = (q and q.kind or "?") .. "#" .. (def and def.parts and #def.parts or 0)
-  hist[key] = (hist[key] or 0) + 1
-  return mb(def, ...)
-end
-saucer.mesh.free = function(id, ...) live = live - 1 return mf(id, ...) end
 local function go(id)
   game.enter_sector(T.state(), id)
   T.wait(5)
-  print("SHOT meshes live", live)
-  local top = {}
-  for k2, v in pairs(hist) do top[#top + 1] = { k2, v } end
-  table.sort(top, function(a, b) return a[2] > b[2] end)
-  for i = 1, math.min(6, #top) do print("SHOT  kind", top[i][1], top[i][2]) end
   return T.state()
 end
 T.wait(20)
@@ -55,25 +38,30 @@ ap.wake(T, 1, get)
 ap.take_helm(T, 1, get)
 local st = T.state()
 local seed = st.seed
--- 1. far-cohort stations: walk out along a few bearings, one shot per new cohort civ (up to five)
+-- 1. far-cohort stations: walk out along a few bearings, one shot per new civ, from cohorts 1, 2 and 3
 local seen, n = {}, 1
-for _, dir in ipairs({ { 1, 0 }, { 0, 1 }, { -1, 0 }, { 1, 1 }, { 0, -1 } }) do
-  for d = 33, 150, 3 do
-    if n > 5 then break end
-    local s = galaxy.sector(seed, galaxy.id_of(seed, dir[1] * d, dir[2] * d))
-    if s and s.plane and not s.veil and (s.ring or 0) >= 6 and (s.civs or {})[1] and s.civs[1] > 16
-      and not seen[s.civs[1]] then
-      seen[s.civs[1]] = true
-      st = go(s.id)
-      local civ = hull.civ_for(st, 1)
-      if civ and civ.cohort and not seen[civ.id] then
-        seen[civ.id] = true
-        local c, r = centre(st)
-        print("SHOT cohort", s.name, "ring", s.ring, civ.name, civ.id, civ.look, civ.shape, civ.axes.biology, civ.axes.era)
-        look_at({ c[1] - r * 2.4, c[2] + r * 0.7, c[3] - r * 2.0 }, c)
-        shoot(string.format("%02d_cohort%d_%s.png", n, civ.cohort, civ.name:lower()), 80)
-        n = n + 1
-        break
+local want = { { 1, 33, 110, 3 }, { 2, 118, 255, 3 }, { 3, 262, 440, 2 } } -- cohort, cells from, to, shots
+for _, w in ipairs(want) do
+  local got = 0
+  for _, dir in ipairs({ { 1, 0 }, { 0, 1 }, { -1, 0 }, { 0, -1 }, { 1, 1 } }) do
+    for d = w[2], w[3], 3 do
+      if got >= w[4] then break end
+      local s = galaxy.sector(seed, galaxy.id_of(seed, dir[1] * d, dir[2] * d))
+      local c1 = s and (s.civs or {})[1]
+      if s and s.plane and not s.veil and c1 and c1 // 16 == w[1] and not seen[c1] then
+        seen[c1] = true
+        st = go(s.id)
+        local civ = hull.civ_for(st, 1)
+        if civ and civ.cohort and not seen[civ.id] then
+          seen[civ.id] = true
+          local c, r = centre(st)
+          print("SHOT cohort", s.name, "ring", s.ring, civ.name, civ.id, civ.look, civ.shape, civ.axes.biology, civ.axes.era,
+            civ.language.materials.dominant.id, civ.language.materials.accent.id)
+          look_at({ c[1] - r * 1.3, c[2] + r * 0.45, c[3] - r * 1.1 }, c)
+          shoot(string.format("%02d_cohort%d_%s.png", n, civ.cohort, civ.name:lower()), 80)
+          n, got = n + 1, got + 1
+          break
+        end
       end
     end
   end
@@ -86,16 +74,16 @@ for d = 40, 70 do
     local c, r = centre(st)
     print("SHOT veil", s.name, "ring", s.ring)
     for _, g in ipairs(gon.all(st)) do print("SHOT going-on", g.kind) end
-    look_at({ c[1] - r * 3.2, c[2] + r * 1.0, c[3] - r * 2.8 }, c)
-    shoot("06_veil_system.png", 160)
+    look_at({ c[1] - r * 1.75, c[2] + r * 0.5, c[3] - r * 1.5 }, c)
+    shoot("20_veil_system.png", 160)
     break
   end
 end
 -- 3. the wonders, brightened: every wonder kind found within 420 ly
 local wk = {}
-local k = 7
-for _, s in ipairs(galaxy.reach(seed, 1, 420)) do
-  if s.wonder and not wk[s.wonder] and k <= 12 then
+local k = 21
+for _, s in ipairs(galaxy.reach(seed, 1, 700)) do
+  if s.wonder and not wk[s.wonder] then
     wk[s.wonder] = true
     st = go(s.id)
     local w = gon.wonder(st)

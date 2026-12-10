@@ -149,7 +149,7 @@ describe("Veil rings", function()
     for _, g in ipairs(gon.of(42, s.id)) do kinds[g.kind] = true end
     expect(kinds.veil).to_be(true)
     local parts = view.pose("veil", { 0, 0, 0 }, 1000, 3, 5, { 3000, 0, 0 })
-    expect(#parts >= 27).to_be(true)
+    expect(#parts >= 21).to_be(true)
     local st = {}
     game.init(st, { seed = 42, players = 1 })
     game.enter_sector(st, s.id)
@@ -180,5 +180,53 @@ describe("brighter wonders", function()
       expect(bright >= 2).to_be(true)
       expect(coloured >= 2).to_be(true)
     end
+  end)
+end)
+
+describe("ruin and city meshes over a long trip", function()
+  it("frees the meshes of ruins and cities left behind, so many far systems never run the engine out", function()
+    local assets = require("view.assets")
+    galaxy.use(42, "plane")
+    local st = {}
+    game.init(st, { seed = 42, players = 1 })
+    local live = 0
+    local idle = assets.CHUNK_IDLE
+    assets.CHUNK_IDLE = 50 -- (a system's 250 frames below are then well past idle; the game keeps 400 calls)
+    local mb, mf = saucer.mesh.build, saucer.mesh.free
+    saucer.mesh.build = function(...) live = live + 1 return mb(...) end
+    saucer.mesh.free = function(id, ...) live = live - 1 return mf(id, ...) end
+    local ok, err = pcall(function()
+      local visited, peak, first_sets = 0, 0, nil
+      local shapes = {}
+      for d = 33, 140, 2 do
+        if visited >= 14 then break end
+        local s = galaxy.sector(42, galaxy.id_of(42, d, 0))
+        if s and s.plane then
+          game.enter_sector(st, s.id)
+          visited = visited + 1
+          local here = 0
+          for _ = 1, 250 do -- frames (a few seconds in the system)
+            here = 0
+            for i, site in ipairs(st.sector.sites) do
+              local r = game.ruin(i)
+              if r and not r.relic then
+                local set = assets.ruin_chunks(r, site.pos)
+                here = here + 1
+                if set.chunks[1] then assets.chunk_lights(set.chunks[1]) end
+                shapes[r.hash] = shapes[r.hash] or #set.chunks
+                expect(#set.chunks).to_be(shapes[r.hash])
+              end
+            end
+          end
+          expect(assets.chunk_sets() <= assets.CHUNK_KEEP + here).to_be(true)
+          if live > peak then peak = live end
+        end
+      end
+      expect(visited >= 10).to_be(true)
+      expect(peak < 3000).to_be(true)
+    end)
+    saucer.mesh.build, saucer.mesh.free = mb, mf
+    assets.CHUNK_IDLE = idle
+    if not ok then error(err, 0) end
   end)
 end)
