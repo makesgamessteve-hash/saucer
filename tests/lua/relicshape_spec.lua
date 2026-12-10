@@ -269,7 +269,7 @@ describe("relic room shapes", function()
 
   it("in play: the solid collides, sentries, cover, finds and lamps sit on free floor, walls and map follow", function()
     local st = {}
-    game.init(st, { seed = 42, players = 1 })
+    game.init(st, { legacy_pins = true, seed = 42, players = 1 })
     game.enter_sector(st, 3)
     local i
     for k, site in ipairs(st.sector.sites) do if site.kit == "relic" then i = k end end

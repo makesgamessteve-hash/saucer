@@ -57,7 +57,7 @@ local function fake_view(opts)
 end
 local function new_state(n)
   local st = {}
-  game.init(st, { seed = 42, players = n or 1 })
+  game.init(st, { legacy_pins = true, seed = 42, players = n or 1 })
   for _, p in ipairs(st.players) do p.mode, p.panel = "helm", false end
   return st
 end

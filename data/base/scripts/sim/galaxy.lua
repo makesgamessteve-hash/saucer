@@ -46,6 +46,14 @@ function M.use(seed, layout)
   M.layouts[key] = layout
 end
 function M.layout(seed) return M.layouts[tostring(seed)] or "pinned" end
+-- reset_layouts(): every seed back to pinned and every memo dropped (the spec runner, between spec files)
+function M.reset_layouts()
+  for k in pairs(M.layouts) do
+    M.layouts[k], memo[k], pin_memo[k] = nil, nil, nil
+  end
+  sys_memo = { seed = nil, n = 0, t = {} }
+  require("sim.beacon").reset()
+end
 
 -- generate(seed) -> { sectors = { { id, name, pos, links, civs, danger, depth, heart } }, heart = id, spine = {ids} }
 function M.generate(seed)
