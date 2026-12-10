@@ -23,7 +23,7 @@ local function run(st, n, c)
 end
 local function in_city(body, players)
   local st = {}
-  game.init(st, { seed = 42, players = players or 1 })
+  game.init(st, { legacy_pins = true, seed = 42, players = players or 1 })
   game.enter_sector(st, BODY_SECTOR[body])
   for i, s in ipairs(st.sector.sites) do
     if s.city then return st, i, game.ruin(i), game.mega_plan(st, i) end

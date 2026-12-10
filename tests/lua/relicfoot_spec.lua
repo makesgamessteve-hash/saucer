@@ -14,7 +14,7 @@ local shipm = require("sim.ship")
 local SEEDS = { 42, 7, 1234, 99, 5, 2024 }
 local function far_relic(seed)
   local st = {}
-  game.init(st, { seed = seed, players = 1 })
+  game.init(st, { legacy_pins = true, seed = seed, players = 1 })
   game.enter_sector(st, 3)
   for i, s in ipairs(st.sector.sites) do
     if s.kit == "relic" then return st, i, s, game.ruin(i) end
@@ -133,7 +133,7 @@ describe("relic foot pockets", function()
 
   it("gives the slice relic pockets too, with the Vyrr's own lore fallback", function()
     local st = {}
-    game.init(st, { seed = 42, players = 1, relic_slice = true })
+    game.init(st, { legacy_pins = true, seed = 42, players = 1, relic_slice = true })
     local i = relic.site_index(st)
     local r = game.ruin(i)
     expect(#r.foot.pockets >= 1).to_be(true)
@@ -180,7 +180,7 @@ describe("relic foot pockets", function()
 
   it("says which door a Seat-lock opened, and the hand-lock opens a relic chamber", function()
     local st = {}
-    game.init(st, { seed = 42, players = 1, relic_slice = true })
+    game.init(st, { legacy_pins = true, seed = 42, players = 1, relic_slice = true })
     local i = relic.site_index(st)
     local r = game.ruin(i)
     local p = st.players[1]

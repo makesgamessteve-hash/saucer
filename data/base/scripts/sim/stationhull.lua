@@ -62,7 +62,7 @@ function M.family_of(seed)
   return fams[saucer.seed_child(seed or 0, "family", 1) % #fams + 1].id
 end
 
-local function new_ctx(seed, class, mesh, family, civ)
+local function new_ctx(seed, class, mesh, family, civ, variant)
   local H = M.kit()
   local K = H.classes[class]
   if not K then error("unknown station class " .. tostring(class)) end
@@ -85,8 +85,27 @@ local function new_ctx(seed, class, mesh, family, civ)
   if civ then
     c.dress = require("sim.hulldress").of(civ)
     c.pal, c.pal_name = c.dress.palette, "civ:" .. civ.id
+    -- add-zones-planner: a plane station's blueprint number (sim/siteplan.lua variant lattice) rearranges and tones
+    -- the civ's palette, so two stations of one species nearby never wear the same colours
+    if variant then c.pal, c.pal_name = M.variant_palette(c.dress.palette, variant), "civ:" .. civ.id .. ":v" .. variant end
   end
   return c
+end
+
+-- the civ palette of blueprint v (0..60): which colour plates the hull, which trims it, and a tone; v // 6 picks one
+-- of 11 tones, v % 6 one of the 6 orders of plate, trim and accent
+M.VARIANT_ORDERS = { { 1, 2, 3 }, { 2, 1, 3 }, { 3, 2, 1 }, { 1, 3, 2 }, { 2, 3, 1 }, { 3, 1, 2 } }
+function M.variant_palette(P, v)
+  local src = { P.plate, P.trim, P.accent }
+  local o = M.VARIANT_ORDERS[v % 6 + 1]
+  local t = 0.78 + 0.04 * ((v // 6) % 11) -- 0.78 .. 1.18 (6 orders x 11 tones: all 61 blueprints differ)
+  local function tone(c) return { math.min(1, c[1] * t), math.min(1, c[2] * t), math.min(1, c[3] * t) } end
+  local plate = tone(src[o[1]])
+  local out = {}
+  for k, x in pairs(P) do out[k] = x end
+  out.plate, out.trim, out.accent = plate, tone(src[o[2]]), tone(src[o[3]])
+  out.panel = { plate[1] * 0.45, plate[2] * 0.45, plate[3] * 0.45 }
+  return out
 end
 
 -- fix-station-hull: the spinning layer's collision shapes, in its own frame (x from the spin centre, y and z from
@@ -1096,7 +1115,7 @@ local function dress(c, F, spots, far)
   local K = hd.kit()
   local S = K.station
   local mk = S[D.motif] or S.spines
-  local P, AY, R = D.palette, c.AY, F.R
+  local P, AY, R = c.pal or D.palette, c.AY, F.R -- (add-zones-planner: the blueprint's palette)
   local core = c.mesh and c.parts.core or {}
   local glow_core = c.mesh and {} or {}
   local glow_far = c.mesh and far or {}
@@ -1266,9 +1285,9 @@ end
 
 -- mesh ~= false builds the triangles too; the sim asks for the layout alone (M.get) and the view builds the parts
 -- the first time it draws (M.parts): the same stream of random numbers either way, so the same station
-function M.generate(seed, class, bay_no_in, mesh, family, civ)
+function M.generate(seed, class, bay_no_in, mesh, family, civ, variant)
   class = class or "port"
-  local c = new_ctx(seed, class, mesh ~= false, family, civ)
+  local c = new_ctx(seed, class, mesh ~= false, family, civ, variant)
   local F = frame(c)
   local K, P, rng = c.K, c.pal, c.rng
   local s = c.s
@@ -1391,12 +1410,12 @@ function M.seed_of(seed, sid, idx) return saucer.seed_child(seed or 0, "hull", (
 function M.seed_for(state, idx) return M.seed_of(state.seed, state.sector and state.sector.id or 1, idx) end
 
 local cache, order = {}, {}
-function M.get(seed, class, bay_no, family, civ)
+function M.get(seed, class, bay_no, family, civ, variant)
   family = family or M.family_of(seed)
-  local key = class .. ":" .. seed .. ":" .. tostring(bay_no) .. ":" .. family .. ":" .. (civ and civ.id or "-")
+  local key = class .. ":" .. seed .. ":" .. tostring(bay_no) .. ":" .. family .. ":" .. (civ and civ.id or "-") .. ":" .. tostring(variant)
   local L = cache[key]
   if not L then
-    L = M.generate(seed, class, bay_no, false, family, civ)
+    L = M.generate(seed, class, bay_no, false, family, civ, variant)
     L.civ_rec = civ
     cache[key] = L
     order[#order + 1] = key
@@ -1448,7 +1467,8 @@ function M.for_trader(state, idx)
   -- the arrival hangar's number inside (sim/stationgen.lua) is the one over the mouth outside
   local sg = require("sim.stationgen")
   local ss = sg.seed_for(state, idx or 1)
-  return M.get(M.seed_for(state, idx or 1), M.class_of(tr), sg.bay_number(ss), M.family_of(ss), M.civ_for(state, idx or 1)), tr
+  return M.get(M.seed_for(state, idx or 1), M.class_of(tr), sg.bay_number(ss), M.family_of(ss), M.civ_for(state, idx or 1),
+               not M.STYLE and tr and tr.variant or nil), tr
 end
 
 -- the collision boxes of every trader's hull in world meters (the cell's own are sim/dock.lua's)

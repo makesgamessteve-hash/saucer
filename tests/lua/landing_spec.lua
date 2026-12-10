@@ -20,7 +20,7 @@ local sm = saucer.math
 local function cmd(t) return saucer.input.command(t or {}) end
 local function new_state()
   local st = {}
-  game.init(st, { seed = 42, players = 1 })
+  game.init(st, { legacy_pins = true, seed = 42, players = 1 })
   return st
 end
 local function run(st, c, n)

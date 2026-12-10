@@ -16,7 +16,7 @@ local function heard(p, text)
   return false
 end
 
-T.assert(game.VERSION == 26, "state version is 26")
+T.assert(game.VERSION == 27, "state version is 27")
 T.assert(get().home == nil, "a new game has no home table")
 T.wait(5)
 T.assert(ap.pick(T, 1, get, "Get up"), "got up")
@@ -55,7 +55,12 @@ T.wait(1)
 T.assert(annex.room_of(get(), "1:R") == "observatory", "the observatory is fitted")
 p = get()
 p.annex_run.room = "1:R"
-T.assert(annex.use_room(T.state(), p, game.ctx), "scanned the sky")
+T.assert(annex.use_room(T.state(), p, game.ctx), "the Observatory's console opens")
+-- add-wonders-coop: the Observatory is the Navigator's console; the sky scan is one of its rows
+T.assert(p.panel and p.panel.kind == "navigator", "the Navigator's console")
+local pn = require("sim.panel")
+local row = pn.rows(T.state(), p)[pn.find(T.state(), p, "Scan the sky")]
+row.act(T.state(), p, row)
 T.assert(p.obs_scan and p.obs_scan[T.state().sector_id or 1], "a lead was marked")
-T.assert(game.VERSION == 26, "version still 26")
+T.assert(game.VERSION == 27, "version still 27")
 T.assert(true, "annex rooms path finished")

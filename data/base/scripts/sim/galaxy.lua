@@ -12,13 +12,49 @@
 -- outside any site, not on foot, not reshaping, enough Charge) the Fold Core
 -- spools for a few seconds and the whole party arrives in the new sector in
 -- formation. Anyone can cancel.
+--
+-- Endless plane, Phase 1 (OpenSpec plane-under-the-game): the galaxy now lies on the plane of sim/plane.lua. A
+-- sector id is an integer coordinate key: ids 1 to 7 are the legacy sectors (Home, the mystery spine and its
+-- branches), pinned to cells next to their parents, and every other system's id encodes its cell
+-- (M.id_of / M.cell_of_id). A jump reaches every system within the Fold Core's reach in light years (T1 18 ly,
+-- T2 30, T3 45) instead of a number of links, and arriving reveals everything within the party's reach in the
+-- atlas (sim/atlas.lua). Generated systems are never saved; only the atlas and the per-sector diffs are.
 local data = require("lib.data")
 local vec = require("lib.vec")
+local plane = require("sim.plane")
 local M = {}
 
 function M.tune() return data.load("galaxy/galaxy.lua") end
 
 local memo = {}
+local pin_memo = {}
+local sys_memo = { seed = nil, n = 0, t = {} }
+
+-- add-story-pull (endless plane Phase 4): a universe's layout. "plane", a new game: only Home is pinned (cell 0,0)
+-- and the mystery's spine runs through clue cells on the plane (sim/beacon.lua); "pinned", a save from before it
+-- (or --legacy-pins): the 7 legacy sectors pinned next to their parents, as in Phase 1. Set by game.init and on
+-- every restore (game.rebuild) from state.layout; a seed nobody set is pinned.
+M.layouts = {}
+function M.use(seed, layout)
+  layout = layout == "plane" and "plane" or "pinned"
+  local key = tostring(seed)
+  if (M.layouts[key] or "pinned") ~= layout then
+    memo[key], pin_memo[key] = nil, nil
+    sys_memo = { seed = nil, n = 0, t = {} }
+    require("sim.beacon").reset()
+  end
+  M.layouts[key] = layout
+end
+function M.layout(seed) return M.layouts[tostring(seed)] or "pinned" end
+-- reset_layouts(): every seed back to pinned and every memo dropped (the spec runner, between spec files)
+function M.reset_layouts()
+  for k in pairs(M.layouts) do
+    M.layouts[k], memo[k], pin_memo[k] = nil, nil, nil
+  end
+  sys_memo = { seed = nil, n = 0, t = {} }
+  require("sim.beacon").reset()
+end
+
 -- generate(seed) -> { sectors = { { id, name, pos, links, civs, danger, depth, heart } }, heart = id, spine = {ids} }
 function M.generate(seed)
   local key = tostring(seed)
@@ -74,10 +110,172 @@ function M.generate(seed)
   sectors[T.spine].heart = true
   sectors[T.spine].name = "The Heart"
   memo[key] = g
+  if M.layout(seed) == "plane" then
+    -- the legacy table stays (its length keeps the plane ids where they were), but only Home is on the plane; the
+    -- spine runs Home -> clue 2 -> clue 3 -> the Heart (memo first: the picks read the plane through M.sector)
+    g.layout = "plane"
+    local c = require("sim.beacon").cells(seed)
+    g.spine = { 1, c.clue2, c.clue3, c.heart }
+    g.heart, g.plane_heart = c.heart, c.heart
+  end
   return g
 end
 
-function M.sector(seed, id) return M.generate(seed).sectors[id] end
+-- ---------- the plane under the galaxy ----------
+local function zz(n) if n >= 0 then return n << 1 end return ((-n) << 1) - 1 end
+local function unzz(z) if z & 1 == 0 then return z >> 1 end return -((z + 1) >> 1) end
+M.CELL_BITS = 24 -- cell ids hold |i|, |j| < 2^23 (80 million ly from Home in every direction)
+
+-- pins(seed) -> { cell = { [i,j key] = id }, at = { [id] = { i, j } } }: the legacy sectors pinned to the plane.
+-- Home sits on cell 0,0; every other sector takes the free cell next to (8-neighbourhood of) its parent's cell that
+-- lies nearest its old map position, so each spine hop stays one Tier-1 jump (at most 14.2 ly).
+function M.pins(seed)
+  local key = tostring(seed)
+  if pin_memo[key] then return pin_memo[key] end
+  local g = M.generate(seed)
+  local C = plane.tune().cell
+  local out = { cell = {}, at = {} }
+  for _, s in ipairs(g.sectors) do
+    local ci, cj = 0, 0
+    if s.id ~= 1 then
+      local par = out.at[s.links[1]]
+      local best
+      for dj = -1, 1 do
+        for di = -1, 1 do
+          local i, j = par[1] + di, par[2] + dj
+          if not out.cell[plane.key(i, j)] then
+            local dx, dy = i * C - s.pos[1], j * C - s.pos[3]
+            local d = dx * dx + dy * dy
+            if not best or d < best then best, ci, cj = d, i, j end
+          end
+        end
+      end
+    end
+    out.cell[plane.key(ci, cj)] = s.id
+    out.at[s.id] = { ci, cj }
+    if g.layout == "plane" then break end -- a plane universe pins Home only
+  end
+  pin_memo[key] = out
+  return out
+end
+
+-- id_of(seed, i, j): the sector id of cell (i, j) (a legacy id where a sector is pinned)
+function M.id_of(seed, i, j)
+  local pin = M.pins(seed).cell[plane.key(i, j)]
+  if pin then return pin end
+  return #M.generate(seed).sectors + 1 + ((zz(i) << M.CELL_BITS) | zz(j))
+end
+
+-- cell_of_id(seed, id) -> i, j (nil for an id that names no cell)
+function M.cell_of_id(seed, id)
+  if type(id) ~= "number" or math.type(id) ~= "integer" or id < 1 then return nil end
+  local n = #M.generate(seed).sectors
+  if id <= n then
+    local c = M.pins(seed).at[id]
+    return c[1], c[2]
+  end
+  local v = id - n - 1
+  local mask = (1 << M.CELL_BITS) - 1
+  local i, j = unzz((v >> M.CELL_BITS) & mask), unzz(v & mask)
+  if M.id_of(seed, i, j) ~= id then return nil end -- a pinned cell has its legacy id only
+  return i, j
+end
+
+-- the roster civs of a plane system (zone owners first; a dead zone gets one free civ). Later civ cohorts borrow
+-- the roster's civ at the same index until Phase 7 generates their own.
+local function civs_of(seed, stub)
+  local civs = require("sim.civs")
+  local n = #civs.universe(seed)
+  local out, seen = {}, {}
+  for _, num in ipairs({ stub.zone.civ[1], stub.zone.civ[2] }) do
+    local ci = civs.roster_of(seed, num)
+    if not seen[ci] and (stub.zone.state ~= "dead" or #out == 0) then
+      out[#out + 1] = ci
+      seen[ci] = true
+    end
+  end
+  if #out == 0 then out[1] = (saucer.hash64(seed, "free_civ", stub.i, stub.j) >> 1) % n + 1 end
+  return out
+end
+
+-- the Heart of a plane universe is a plane system: it wears the name and the flag the legacy Heart sector had
+local function heartify(g, out)
+  if out and g.plane_heart == out.id then
+    out.heart, out.name = true, "The Heart"
+  end
+  return out
+end
+
+-- sector(seed, id) -> the sector info { id, key, i, j, x, y, name, pos, links, civs, danger, depth, ring, plane }
+-- for a legacy id or a plane system's id; nil for an id that names no system
+function M.sector(seed, id)
+  local g = M.generate(seed)
+  local leg = g.sectors[id]
+  local C = plane.tune().cell
+  if leg and id ~= 1 and g.layout == "plane" then return nil end -- an unpinned legacy id names no system
+  if leg then
+    if not leg.key then
+      local c = M.pins(seed).at[id]
+      leg.i, leg.j, leg.key = c[1], c[2], plane.key(c[1], c[2])
+      leg.x, leg.y = c[1] * C, c[2] * C
+      leg.ring = plane.ring(saucer.math.sqrt(leg.x * leg.x + leg.y * leg.y))
+    end
+    return leg
+  end
+  if sys_memo.seed ~= seed or sys_memo.n >= 1024 then sys_memo = { seed = seed, n = 0, t = {} } end
+  local hit = sys_memo.t[id]
+  if hit ~= nil then return heartify(g, hit or nil) end
+  local i, j = M.cell_of_id(seed, id)
+  local stub = i and plane.stub(seed, i, j)
+  local out = false
+  if stub then
+    out = { id = id, key = stub.key, i = i, j = j, x = stub.x, y = stub.y, name = stub.name,
+            pos = { stub.x, 0, stub.y }, links = {}, civs = civs_of(seed, stub), danger = stub.danger,
+            depth = stub.ring, ring = stub.ring, aspect = stub.aspect, plane = true,
+            -- add-aspects: what sim/aspects.lua and sim/settings.lua read
+            flavour = stub.flavour, strength = stub.strength, purity = stub.purity, tier = stub.tier, veil = stub.veil,
+            star = stub.star, setting = stub.setting,
+            -- add-zones-planner: the zone the site planner (sim/siteplan.lua) and the map read
+            zone = stub.zone, haven = stub.haven, wonder = stub.wonder }
+  end
+  sys_memo.t[id] = out
+  sys_memo.n = sys_memo.n + 1
+  return heartify(g, out or nil)
+end
+
+-- distance(seed, a, b) in light years between two systems
+function M.distance(seed, a, b)
+  local A, B = M.sector(seed, a), M.sector(seed, b)
+  if not A or not B then return math.huge end
+  local dx, dy = A.x - B.x, A.y - B.y
+  return saucer.math.sqrt(dx * dx + dy * dy)
+end
+
+-- reach(seed, id, R) -> every other system within R ly of system `id` (legacy pins included), nearest first
+-- (ties by row, then column: a fixed order every peer agrees on)
+function M.reach(seed, id, R)
+  local here = M.sector(seed, id)
+  if not here then return {} end
+  local C, J = plane.tune().cell, plane.tune().jitter
+  local out = {}
+  local far = R + J
+  for j = math.ceil((here.y - far) / C), math.floor((here.y + far) / C) do
+    for i = math.ceil((here.x - far) / C), math.floor((here.x + far) / C) do
+      local sid = M.id_of(seed, i, j)
+      if sid ~= id then
+        local s = M.sector(seed, sid)
+        if s then
+          local dx, dy = s.x - here.x, s.y - here.y
+          local d = saucer.math.sqrt(dx * dx + dy * dy)
+          if d <= R then out[#out + 1] = { s = s, d = d, k = #out } end
+        end
+      end
+    end
+  end
+  table.sort(out, function(a, b) if a.d ~= b.d then return a.d < b.d end return a.k < b.k end)
+  for k, e in ipairs(out) do out[k] = e.s end
+  return out
+end
 
 -- hops(seed, a, b) -> number of links between two sectors (breadth first)
 function M.hops(seed, a, b)
@@ -87,7 +285,7 @@ function M.hops(seed, a, b)
   while queue[head] do
     local cur = queue[head]
     head = head + 1
-    for _, n in ipairs(g.sectors[cur].links) do
+    for _, n in ipairs((g.sectors[cur] or { links = {} }).links) do
       if not dist[n] then
         dist[n] = dist[cur] + 1
         if n == b then return dist[n] end
@@ -100,9 +298,9 @@ end
 
 function M.core(p) return M.tune().core[p.fold_tier or 1] or M.tune().core[1] end
 
--- can the party's Fold Core reach sector `to` from here? (the proposer's tier)
+-- can the party's Fold Core reach sector `to` from here? (the proposer's tier, in light years on the plane)
 function M.in_range(state, p, to)
-  return M.hops(state.seed, state.sector_id or 1, to) <= M.core(p).hops
+  return M.distance(state.seed, state.sector_id or 1, to) <= M.core(p).reach
 end
 
 -- is this saucer ready to fold? -> ok, reason
@@ -114,7 +312,9 @@ function M.ready(state, p)
   if ship.morph then return false, "reshaping" end
   if p.site ~= 0 then return false, "inside a site" end
   if p.holo_run then return false, "in the holodeck" end
-  if ship.charge < M.core(p).charge then return false, "low Charge" end
+  -- add-havens-debt: the jump's own cost (a lit Relay beacon at either end cuts it)
+  local to = state.jump and state.jump.to
+  if ship.charge < (to and require("sim.haven").jump_charge(state, p, to) or M.core(p).charge) then return false, "low Charge" end
   return true
 end
 
@@ -125,18 +325,18 @@ function M.propose(state, p, to, ctx)
     ctx.fx(state, p, "denied")
     return false, "Someone is in the Annex"
   end
-  local g = M.generate(state.seed)
-  if not g.sectors[to] then return false, "no such sector" end
+  local target = M.sector(state.seed, to)
+  if not target then return false, "no such sector" end
   if to == (state.sector_id or 1) then return false, "already here" end
   if state.jump then return false, "a jump is already proposed" end
   if not M.in_range(state, p, to) then return false, "out of Fold Core range" end
   state.jump = { to = to, by = p.index, yes = { [tostring(p.index)] = true }, spool = -1 }
   for _, o in ipairs(state.players) do
     if o == p then
-      ctx.msg(state, o, "Fold jump to " .. g.sectors[to].name .. " proposed")
+      ctx.msg(state, o, "Fold jump to " .. target.name .. " proposed")
     else
       ctx.msg(state, o, string.format("P%d proposes a fold jump to %s: open your map (Tab) to agree", p.index,
-        g.sectors[to].name))
+        target.name))
     end
     ctx.fx(state, o, "scan")
   end
@@ -251,21 +451,77 @@ end
 
 function M.copy(v) return copy(v) end
 
--- the sector map panel: where you are, the jump being voted on, every
--- sector (reachable ones can be picked), the party and the Xenoarchive
-function M.rows(state, p, ctx)
+-- the systems the map panel lists: the 7 legacy sectors (the known lanes: Home, the mystery spine, its branches;
+-- greyed when out of reach) and the nearest other systems in reach (at most M.NEAREST), nearest first,
+-- each { s, d, lead }
+M.NEAREST = 8
+function M.listed(state, p)
+  local cur = state.sector_id or 1
+  local res = require("sim.mystery").resonant_sectors(state.mystery)
+  local reach = M.core(p).reach
+  local out, n = {}, 0
+  for _, s in ipairs(M.reach(state.seed, cur, reach)) do
+    if s.plane and n < M.NEAREST then
+      n = n + 1
+      out[#out + 1] = { s = s, d = M.distance(state.seed, cur, s.id), lead = false }
+    end
+  end
+  local legacy = {}
   local g = M.generate(state.seed)
+  for _, s in ipairs(g.sectors) do
+    if s.id ~= cur and M.sector(state.seed, s.id) then
+      legacy[#legacy + 1] = { s = M.sector(state.seed, s.id), d = M.distance(state.seed, cur, s.id),
+                              lead = res[s.id] and true or false }
+    end
+  end
+  -- add-story-pull: in a plane universe the leads are plane systems; they are listed however far they are
+  if g.layout == "plane" then
+    local have = {}
+    for _, e in ipairs(out) do have[e.s.id] = true end
+    for sid in saucer.util.sorted_pairs(res) do
+      if sid ~= cur and not have[sid] and sid ~= 1 and M.sector(state.seed, sid) then
+        legacy[#legacy + 1] = { s = M.sector(state.seed, sid), d = M.distance(state.seed, cur, sid), lead = true }
+      end
+    end
+    for _, e in ipairs(out) do if res[e.s.id] then e.lead = true end end
+  end
+  -- the leads first, then the other known sectors, then the nearest systems
+  table.sort(legacy, function(a, b)
+    if a.lead ~= b.lead then return a.lead end
+    if a.d ~= b.d then return a.d < b.d end
+    return a.s.id < b.s.id
+  end)
+  for _, e in ipairs(out) do legacy[#legacy + 1] = e end
+  return legacy
+end
+
+-- the sector map panel: where you are, the jump being voted on, the systems in reach (leads first),
+-- the map zoom, the party and the Xenoarchive
+function M.rows(state, p, ctx)
   local cur = state.sector_id or 1
   local civs = require("sim.civs")
-  local m = state.mystery
-  local res = require("sim.mystery").resonant_sectors(m)
   local core = M.core(p)
-  local here = g.sectors[cur]
-  local rows = { { text = string.format("Here: %s (danger %d)  Fold Core T%d: %d hop%s, %d CHG", here.name, here.danger,
-    p.fold_tier or 1, core.hops, core.hops == 1 and "" or "s", core.charge), enabled = false } }
+  local here = M.sector(state.seed, cur)
+  local asp = here.aspect and plane.aspect_list()[here.aspect].name or "Commons"
+  -- (short enough for one panel line: R ring, d danger, T Fold Core tier and its reach)
+  local rows = { { text = string.format("Here: %s R%d %s%s d%d T%d %dly%s", here.name,
+    here.ring or 0, asp, here.veil and " VEIL" or "", here.danger, p.fold_tier or 1, core.reach,
+    here.haven and (require("sim.haven").lit(state, cur) and " HAVEN*" or " HAVEN") or ""), enabled = false,
+    hint = string.format("Fold Core T%d: %d ly a jump, %d CHG", p.fold_tier or 1, core.reach, core.charge) } }
+  -- add-aspects: a plane system's mild hazard, said where you choose the next jump
+  local hz = require("sim.aspects").hazard(state.seed, cur)
+  if hz then rows[#rows + 1] = { text = require("sim.aspects").describe(hz), enabled = false } end
+  -- add-zones-planner: who holds this system (plane systems only, so the legacy rows stay where they were)
+  if here.plane and here.zone then
+    rows[#rows + 1] = { text = "Zone: " .. require("view.map").zone_label(state.seed, here.zone), enabled = false }
+  end
+  -- add-story-pull: the beacon's signal here (the cone and the ring band are on the map)
+  local sl = require("view.hud").signal_line(state)
+  if sl then rows[#rows + 1] = { text = sl, enabled = false } end
   local j = state.jump
   if j then
-    local name = g.sectors[j.to].name
+    local target = M.sector(state.seed, j.to)
+    local name = target and target.name or "?"
     if not j.yes[tostring(p.index)] then
       rows[#rows + 1] = { text = string.format("Agree: P%d's fold jump to %s", j.by, name),
         act = function(st, pl) M.agree(st, pl, ctx) pl.panel = false end }
@@ -277,19 +533,23 @@ function M.rows(state, p, ctx)
     end
     rows[#rows + 1] = { text = "Call off the jump", act = function(st, pl) M.cancel(st, pl, ctx) end }
   end
-  for _, s in ipairs(g.sectors) do
-    local hops = M.hops(state.seed, cur, s.id)
+  local res = require("sim.mystery").resonant_sectors(state.mystery)
+  for _, e in ipairs(M.listed(state, p)) do
+    local s = e.s
     local tags = {}
-    if s.id == cur then tags[#tags + 1] = "HERE" end
     if res[s.id] then tags[#tags + 1] = s.heart and "HEART" or "RESONANT" end
-    local ck = require("sim.sector").city_of(state.seed, s.id)
+    local ck = not s.plane and require("sim.sector").city_of(state.seed, s.id)
     if ck then tags[#tags + 1] = "CITY:" .. ck:sub(6) end
-    if state.visited and state.visited[tostring(s.id)] then tags[#tags + 1] = "visited" end
+    if require("sim.atlas").visited(state, s) then tags[#tags + 1] = "visited" end
+    if s.haven then tags[#tags + 1] = require("sim.haven").lit(state, s.id) and "HAVEN*" or "HAVEN" end -- add-havens-debt
+    if s.wonder and require("sim.atlas").revealed(state, s) then tags[#tags + 1] = "WONDER" end -- add-wonders-coop
+    if s.veil then tags[#tags + 1] = "VEIL" end -- add-civ-cohorts
+    if require("sim.crew").next_hop(state) == s.id then table.insert(tags, 1, "ROUTE") end
     local names = {}
     for _, ci in ipairs(s.civs) do names[#names + 1] = civs.get(state.seed, ci).name end
-    local ok = s.id ~= cur and not j and hops <= core.hops
+    local ok = not j and e.d <= core.reach
     local id = s.id
-    rows[#rows + 1] = { text = string.format("%-14s d%d %dh %s %s", s.name, s.danger, hops, table.concat(names, "/"),
+    rows[#rows + 1] = { text = string.format("%-14s d%d %4.1fly %s %s", s.name, s.danger, e.d, table.concat(names, "/"),
       table.concat(tags, " ")), enabled = ok, sector = id, act = function(st, pl)
         -- add-playtest-recs: deeper danger than you have braved asks first
         if #M.warning(st, pl, id) > 0 then
@@ -308,11 +568,22 @@ function M.rows(state, p, ctx)
   if require("sim.heart").can_vote(state, p) then
     table.insert(rows, 2, { text = "Vote on an ending at the Heart", act = function(_, pl) require("sim.panel").open(pl, "heart") end })
   end
+  -- add-wonders-coop: the Lookout logs the going-ons in sight
+  local look = require("sim.crew").map_row(state, p, ctx)
+  if look then rows[#rows + 1] = look end
+  -- the star map pans to the system under the cursor; this row steps its zoom (Reach, Region)
+  local zoom = p.panel and p.panel.zoom or 1
+  rows[#rows + 1] = { text = "Map zoom: " .. (M.ZOOMS[zoom] or M.ZOOMS[1]).name, act = function(_, pl)
+    if pl.panel then pl.panel.zoom = zoom % #M.ZOOMS + 1 end
+  end }
   rows[#rows + 1] = { text = "Party: docking, visits, gifts", act = function(_, pl) require("sim.panel").open(pl, "party") end }
   rows[#rows + 1] = { text = "Xenoarchive", act = function(_, pl) require("sim.panel").open(pl, "archive") end }
   rows[#rows + 1] = { text = "Close", act = function(_, pl) pl.panel = false end }
   return rows
 end
+-- the star map's zoom levels: light years from the centre to the edge of the map box
+M.ZOOMS = { { name = "Reach", ly = 40 }, { name = "Region", ly = 120 },
+            { name = "Zones", ly = 120, zones = true } } -- add-zones-planner: who holds the space round you
 -- add-playtest-recs (recommendation 3): what folding to sector `to` means
 -- for this saucer, as warning lines (empty: no warning). It warns once per
 -- danger level above the deepest you have agreed to (p.braved), and the
@@ -330,7 +601,7 @@ function M.warning(state, p, to)
     lines[2] = "The Seat, Decoys (B) and the Jammer (T) help."
   end
   if (p.seat_dives or 0) == 0 then lines[#lines + 1] = "No Seat dive yet: try one in a home site first." end
-  if (p.fold_tier or 1) < 2 then lines[#lines + 1] = "Fold Core T1: one hop at a time, slow way home." end
+  if (p.fold_tier or 1) < 2 then lines[#lines + 1] = "Fold Core T1: 18 ly a jump, slow way home." end
   local bill = (data.load("sentries/sentries.lua").retreat_bill or {})[s.danger] or 0
   if (p.credits or 0) < M.WARN_CREDITS then
     lines[#lines + 1] = string.format("You have %d c; a Fold Retreat there: %d c tow bill.", p.credits or 0, bill)

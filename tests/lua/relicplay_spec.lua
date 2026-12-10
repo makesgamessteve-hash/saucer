@@ -20,7 +20,7 @@ local function relic_sites(s)
 end
 local function in_sector(sid, seed)
   local st = {}
-  game.init(st, { seed = seed or 42, players = 1 })
+  game.init(st, { legacy_pins = true, seed = seed or 42, players = 1 })
   if sid ~= 1 then game.enter_sector(st, sid) end
   return st
 end
@@ -137,7 +137,7 @@ describe("relic sentries", function()
   end)
   it("the slice's relic keeps no sentries; branches run from a hall to a chamber", function()
     local st = {}
-    game.init(st, { seed = 42, players = 1, relic_slice = true })
+    game.init(st, { legacy_pins = true, seed = 42, players = 1, relic_slice = true })
     for i, s in ipairs(st.sector.sites) do
       if s.kit == "relic" then expect(#game.sentries(i)).to_be(0) end
     end
@@ -212,7 +212,7 @@ describe("what a relic remembers", function()
     relic.play_step(st, p, nil)
     expect(#relic.rooms_seen(st, i)).to_be(3)
     local st2 = {}
-    game.init(st2, { seed = 42, players = 1 })
+    game.init(st2, { legacy_pins = true, seed = 42, players = 1 })
     save.apply(st2, save.record(st), game)
     expect(st2.sector_id).to_be(3)
     expect(#relic.rooms_seen(st2, i)).to_be(3)

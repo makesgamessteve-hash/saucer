@@ -57,7 +57,7 @@ local function fake_view(opts)
 end
 local function new_state(n)
   local st = {}
-  game.init(st, { seed = 42, players = n or 1 })
+  game.init(st, { legacy_pins = true, seed = 42, players = n or 1 })
   for _, p in ipairs(st.players) do p.mode, p.panel = "helm", false end
   return st
 end
@@ -108,7 +108,7 @@ describe("galaxy", function()
     local p, q = st.players[1], st.players[2]
     local g = galaxy.generate(42)
     local to = g.spine[2]
-    expect(select(2, galaxy.propose(st, p, 99, ctx))).to_be("no such sector")
+    expect(select(2, galaxy.propose(st, p, -1, ctx))).to_be("no such sector")
     expect(select(2, galaxy.propose(st, p, 1, ctx))).to_be("already here")
     expect(select(2, galaxy.propose(st, p, g.spine[3], ctx))).to_be("out of Fold Core range")
     expect(galaxy.agree(st, q, ctx)).to_be(false)
@@ -827,7 +827,7 @@ describe("hive kit, map, HUD and music", function()
     render.render(wv, saucer.util.readonly(st), 1)
     rail.pin, p.panel = nil, open
     expect(wv.texts).to_contain("DECOYS 2")
-    expect(v.texts).to_contain("SECTOR MAP")
+    expect(v.texts).to_contain("SYSTEMS")
     expect(v.texts).to_contain("SPOOLING")
     st.jump.spool = -1
     local v2 = fake_view({ player = 2, index = 2 })

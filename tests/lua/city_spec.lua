@@ -35,7 +35,7 @@ local function run(st, n)
 end
 local function new_state()
   local st = {}
-  game.init(st, { seed = 42, players = 1 })
+  game.init(st, { legacy_pins = true, seed = 42, players = 1 })
   return st
 end
 -- a state sitting in the sector that holds the city of `body`; -> state, site index, ruin
@@ -328,7 +328,7 @@ describe("the district power grid", function()
   end)
   it("a partner in the city is told who restored a district", function()
     local st = {}
-    game.init(st, { seed = 42, players = 2 })
+    game.init(st, { legacy_pins = true, seed = 42, players = 2 })
     game.enter_sector(st, 4)
     local i
     for k, s in ipairs(st.sector.sites) do if s.city then i = k end end

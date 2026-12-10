@@ -44,7 +44,18 @@ function M.stem(state, p)
   end
   local g = require("sim.galaxy").sector(state.seed, state.sector_id or 1)
   civ = g and civs.get(state.seed, g.civs[1]) or nil
-  return "space", civ
+  return "space", M.mood(civ, require("sim.aspects").of(state.seed, state.sector_id or 1))
+end
+
+-- add-aspects: out in a plane system's aspect the space stem takes the aspect's mood (scale, root, tempo,
+-- voice; data/base/galaxy/plane.lua) in place of the civ's, so Ember drones low and Prism plucks glass.
+-- -> a civ-like { id, music } (the civ itself when there is no aspect)
+local moods = {}
+function M.mood(civ, a)
+  if not (a and a.row.music) then return civ end
+  local key = (civ and civ.id or "-") .. ":" .. a.id
+  if not moods[key] then moods[key] = { id = (civ and civ.id or "") .. a.id, music = a.row.music } end
+  return moods[key]
 end
 
 -- the notes to play on beat n of a stem -> list of { file, pitch, volume }

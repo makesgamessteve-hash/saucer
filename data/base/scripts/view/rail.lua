@@ -136,8 +136,7 @@ end
 
 -- the sector you are in (the old top-right line) -> text, colour (nil without a galaxy)
 function M.sector(state)
-  local g = require("sim.galaxy").generate(state.seed)
-  local here = g.sectors[state.sector_id or 1]
+  local here = require("sim.galaxy").sector(state.seed, state.sector_id or 1)
   if not here then return nil end
   return here.name:upper(), here.heart and { 1, 0.45, 0.65, 1 } or DIM
 end
@@ -160,6 +159,9 @@ function M.mission_lines(state, p, cols)
   end
   local s, col = M.sector(state)
   if s then out[#out + 1] = { s, col } end
+  -- add-story-pull: the beacon's signal and, while it blocks, the Witness's civ
+  local sl, scol = H.signal_line(state)
+  if sl then for _, l in ipairs(H.wrap(sl, cols, 2)) do out[#out + 1] = { l, scol } end end
   return out
 end
 
@@ -206,6 +208,9 @@ function M.status_lines(state, p, cols)
     local hot = 0
     for _, it in ipairs(p.hold) do if it.hot then hot = hot + 1 end end
     add(string.format("HOLD %d/%d HOT %d", #p.hold, require("sim.upgrades").hold_slots(p), hot), DIM)
+    if (p.debt or 0) > 0 then -- add-havens-debt
+      add(string.format("TOW DEBT %d C", p.debt), require("sim.haven").over_limit(p) and RED or AMBER)
+    end
     add(string.format("BANK %dc", p.banked_value or 0), DIM)
     if (p.decoys or 0) > 0 then add(string.format("DECOYS %d", p.decoys), DIM) end
     local ml = require("sim.modules").line(p)
@@ -217,6 +222,12 @@ function M.status_lines(state, p, cols)
   if li then add(li, CYAN) end
   for _, b in ipairs(state and require("sim.buffs").list(state, p) or {}) do
     add(string.format("%s %d:%02d", b.name:upper(), b.left // 60, (b.left % 60) // 1), GREEN)
+  end
+  -- add-wonders-coop: a co-op player's role, and a Navigator's job in progress
+  if state and #(state.players or {}) > 1 and (p.index or 1) > 1 then
+    local j = require("sim.crew").job(state, p)
+    if j then add(string.format("NAV %s %d%%", j.kind == "resolve" and "RESOLVE" or "TUNE", math.floor((1 - j.left / j.total) * 100)), CYAN)
+    else add("NAVIGATOR: ANNEX", CYAN) end
   end
   if state and state.hardcore then add("HARDCORE", RED) end
   return out
@@ -347,10 +358,16 @@ function M.rail(v, state, p, compact)
   v:rect(0, M.RAIL_H - 1, W, 1, { 0.27, 0.35, 0.43, 0.8 })
   local bw = compact and 14 or 28
   local x = 3
+  -- add-havens-debt: the return reserve, a tick on the CHG bar for the Charge to reach the last Haven docked at
+  local rr = state and p.ship and p.mode ~= "foot" and require("sim.haven").return_reserve(state, p)
   for _, b in ipairs(M.bars(state, p)) do
     v:rect(x, 4, 2, 5, b[2])
     v:rect(x + 3, 4, bw, 5, BAR_BG)
     v:rect(x + 3, 4, math.floor(bw * clamp01(b[1]) + 0.5), 5, b[2])
+    if rr and b[3] == "CHG" then
+      local f = clamp01(rr / require("sim.ship").max_charge(p.ship))
+      v:rect(x + 3 + math.floor(bw * f + 0.5), 2, 1, 9, WHITE)
+    end
     x = x + bw + 7
   end
   local c = string.format("%dc", p.credits or 0)
@@ -359,6 +376,17 @@ function M.rail(v, state, p, compact)
   if state and state.hardcore then
     v:text(x, 3, "HC", RED)
     x = x + 24
+  end
+  -- add-story-pull: the signal badge (the beacon's strength here, 0 to 5 bars)
+  local _, scol, sig = H.signal_line(state)
+  if sig and not compact then
+    -- (add-havens-debt polish: the strength as a digit too, and bars at least 3 px tall, so a weak signal reads)
+    v:text(x, 3, "SIG" .. sig, scol)
+    for k = 1, 5 do
+      local h = k + 2
+      v:rect(x + 34 + (k - 1) * 4, 10 - h, 3, h, k <= sig and CYAN or BAR_BG)
+    end
+    x = x + 34 + 24
   end
   local cols = math.max(0, (W - 4 - x) // 8)
   local where = H.status(p, state) or ""

@@ -80,6 +80,8 @@ function it(name, fn)
 end
 
 for _, f in ipairs(SPEC_FILES) do
+  -- add-story-pull: a spec file starts with every universe in the legacy (pinned) layout
+  do local okg, gx = pcall(require, "sim.galaxy") if okg then gx.reset_layouts() end end
   local fh = io.open(f, "rb")
   local chunk, err
   if fh then

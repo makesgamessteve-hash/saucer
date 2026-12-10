@@ -1035,7 +1035,9 @@ M.SKY = {
 -- add-station-settings: the ringed giant billboard was the same in every sector, so it is gone (each sector's
 -- setting brings its own worlds, view/settings.lua); a far sector turns the nebulae and the galaxy round by its
 -- setting's bearing, so the sky differs from fold to fold. turn = that bearing (nil or 0 at home).
-function M.sky(v, A, eye, turn)
+-- add-aspects: aspect = the setting's aspect ({ tint, s } or nil): a plane system's nebulae take its tint
+M.SKY_TINT = 0.6
+function M.sky(v, A, eye, turn, aspect)
   local n = 0
   local c, sn = sm.cos(turn or 0), sm.sin(turn or 0)
   for _, s in ipairs(M.SKY) do
@@ -1043,8 +1045,13 @@ function M.sky(v, A, eye, turn)
       local tex = A.tex[s.tex]
       if tex then
         local ax, az = s.at[1] * c + s.at[3] * sn, -s.at[1] * sn + s.at[3] * c
+        local tint = s.tint
+        if aspect then
+          local k, a = M.SKY_TINT * aspect.s, aspect.tint
+          tint = { tint[1] + (a[1] - tint[1]) * k, tint[2] + (a[2] - tint[2]) * k, tint[3] + (a[3] - tint[3]) * k, tint[4] }
+        end
         v:billboard(tex, { eye[1] + ax, eye[2] + s.at[2], eye[3] + az }, s.size,
-                    { palette = A.pal[s.pal] or A.pal.base, tint = s.tint, sky = true })
+                    { palette = A.pal[s.pal] or A.pal.base, tint = tint, sky = true })
         n = n + 1
       end
     end
@@ -1415,8 +1422,8 @@ function M.render(v, state, alpha)
   local lit = lightsv.begin(v, state, p, cam, cenv)
   if not (cenv and cenv.day > 0.55) then v:mesh(A.stars, { pos = cam.pos, sky = true }) end
   -- (a rogue planet's sky has no nebula glow: it is far from everything)
-  if not (cenv and cenv.day > 0.55) and not (set and set.no_nebula) then M.sky(v, A, cam.pos, set and (state.sector_id or 1) ~= 1 and set.yaw or 0) end
-  if set and not (cenv and cenv.day > 0.55) then settingsv.sky(v, A, cam.pos, set, lit.star) end
+  if not (cenv and cenv.day > 0.55) and not (set and set.no_nebula) then M.sky(v, A, cam.pos, set and (state.sector_id or 1) ~= 1 and set.yaw or 0, set and set.aspect) end
+  if set and not (cenv and cenv.day > 0.55) then settingsv.sky(v, A, cam.pos, set, lit.star, (state.tick or 0) / 60) end
   -- add-generated-planets: the body sits behind the city and in front of the stars
   planetv.draw(v, A, state, cam)
   if not lit.inside then lightsv.sky(v, A, cam.pos, lit.star) end
@@ -1427,6 +1434,8 @@ function M.render(v, state, alpha)
   if set then settingsv.rocks(v, A, cam, set, lit.star) end
   -- add-huge-stations: every trader's station, a kilometre-scale megastructure (view/stationhull.lua)
   require("view.stationhull").draw(v, A, state, cam, state.tick + (alpha or 0))
+  -- add-wonders-coop: the system's going-ons, its wonder and a Haven's light (render only)
+  require("view.goingons").draw(v, A, state, cam, (state.tick + (alpha or 0)) / 60)
   require("view.dock").draw(v, A, state, cam)
   M.draw_sentries(v, A, state, p)
   -- add-on-foot-excursions: shutters, hand-locks, grid consoles, Delicate finds

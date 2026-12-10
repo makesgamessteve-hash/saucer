@@ -6,6 +6,7 @@
 -- the near half in front. Belts, Trojan clusters, ring particles and debris are real rocks round the station
 -- (one shared low-poly mesh, culled by distance), so you fly through them. Fog tints the air of a nebula lane, a
 -- comet's coma or a hot Jupiter's haze. Cheap enough for the web build: a handful of sky draws plus <= 120 rocks.
+-- add-aspects: a plane system's aspect tints all of it (sim/settings.lua M.tint) and adds its going-on (M.aura).
 local settings = require("sim.settings")
 local spr = require("view.sprites")
 local sm = saucer.math
@@ -113,8 +114,97 @@ function M.globe(v, A, eye, b, star, key)
   return n
 end
 
+-- add-aspects: an aspect's going-on, a slow moving shape in the sky in its tint (render only, no state):
+-- flare (Ember: the star swells and spits), dust (Stone: a lane of dull glows), lens (Weight: a ring of light bent
+-- round the main world), hush (lights going out one by one), aurora (Frost: curtains waving over the worlds),
+-- beams (Prism: lighthouse spokes sweeping), lattice (Abstract: two polygons turning against each other), storm
+-- (Tide: bands crossing the sky), pods (Verdant: green pods drifting). t = seconds. -> draws
+M.AURA_DIST = 1200
+function M.aura(v, A, eye, set, star, t)
+  local a = set.aspect
+  if not (a and A.tex and A.tex.glow) then return 0 end
+  t = t or 0
+  local n, s, c = 0, a.s, a.tint
+  local md, sd = set.main, (star and star.dir) or set.main
+  local side = settings.norm({ md[3], 0, -md[1] })
+  local up = { 0, 1, 0 }
+  local D = M.AURA_DIST
+  local function at(dir, dist) return { eye[1] + dir[1] * dist, eye[2] + dir[2] * dist, eye[3] + dir[3] * dist } end
+  local function off(base, x, y) return settings.norm({ base[1] + side[1] * x + up[1] * y, base[2] + up[2] * y, base[3] + side[3] * x + up[3] * y }) end
+  local function glow(pos, size, col, al) spr.light(v, A, pos, size, { tint = { col[1], col[2], col[3], al * s }, sky = true }) n = n + 1 end
+  local function spark(pos, size, col, al) spr.spark(v, A, pos, size, { tint = { col[1], col[2], col[3], al * s }, sky = true }) n = n + 1 end
+  local kind = a.aura
+  if kind == "flare" then
+    local p = at(sd, D * 1.3)
+    glow(p, 1100 * (1 + 0.12 * sm.sin(t * 0.7)), c, 0.55)
+    for i = 1, 6 do
+      local ph = (t * 0.08 + i / 6) % 1
+      glow(at(off(sd, sm.sin(i * 2.1) * ph * 0.5, sm.cos(i * 2.1) * ph * 0.5), D * 1.3), 140, { 1, 0.5, 0.2 }, 0.8 * (1 - ph))
+    end
+  elseif kind == "dust" then
+    for i = -5, 5 do glow(at(off(md, i * 0.16, 0.12 + 0.02 * sm.sin(i + t * 0.05)), D), 260, c, 0.35) end
+  elseif kind == "lens" then
+    local b = set.bodies[1] and set.bodies[1].dir or md
+    for i = 0, 11 do
+      local ang = i / 12 * sm.tau + t * 0.05
+      spark(at(off(b, sm.cos(ang) * 0.32, sm.sin(ang) * 0.32), D), 70, c, 0.9)
+    end
+    glow(at(b, D), 520, c, 0.25)
+  elseif kind == "hush" then
+    for i = 0, 9 do
+      local on = ((t * 0.25 + i * 0.37) % 4) < 2.6 - i * 0.2
+      if on then spark(at(off(md, -0.9 + i * 0.2, 0.25), D), 26, { 0.9, 0.85, 0.7 }, 0.9) end
+    end
+  elseif kind == "aurora" then
+    for row = 0, 2 do
+      for i = -6, 6 do
+        local y = 0.42 + row * 0.1 + 0.06 * sm.sin(i * 0.7 + t * 0.4 + row)
+        local col = row == 0 and { 0.4, 1, 0.7 } or (row == 1 and c or { 0.6, 0.6, 1 })
+        glow(at(off(md, i * 0.14, y), D), 300, col, 0.42 - row * 0.1)
+      end
+    end
+  elseif kind == "beams" then
+    local hues = { { 1, 0.5, 0.6 }, { 0.6, 0.8, 1 }, { 0.8, 1, 0.6 } }
+    for k = 0, 2 do
+      local ang = t * 0.2 + k * sm.tau / 3
+      for j = 1, 10 do
+        spark(at(off(md, sm.cos(ang) * j * 0.07, 0.15 + sm.sin(ang) * j * 0.07), D), 60 - j * 3, hues[k + 1], 0.95 - j * 0.06)
+      end
+    end
+    glow(at(off(md, 0, 0.15), D), 260, c, 0.6)
+  elseif kind == "lattice" then
+    for ring = 1, 2 do
+      local sides = ring == 1 and 6 or 3
+      local r = ring == 1 and 0.34 or 0.2
+      local turn = (ring == 1 and 1 or -1) * t * 0.06
+      for i = 0, sides - 1 do
+        for f = 0, 3 do
+          local a0, a1 = turn + i / sides * sm.tau, turn + (i + 1) / sides * sm.tau
+          local u = f / 4
+          local x = sm.cos(a0) * (1 - u) + sm.cos(a1) * u
+          local y = sm.sin(a0) * (1 - u) + sm.sin(a1) * u
+          spark(at(off(md, x * r, 0.3 + y * r), D), 40, c, 0.85)
+        end
+      end
+    end
+  elseif kind == "storm" then
+    for b = 0, 2 do
+      for i = 0, 7 do
+        local x = ((i / 8 + t * 0.01 * (b + 1)) % 1) * 2 - 1
+        glow(at(off(md, x * 1.1, -0.05 + b * 0.12), D), 420, b == 1 and c or { 0.55, 0.62, 0.75 }, 0.3)
+      end
+    end
+  elseif kind == "pods" then
+    for i = 0, 13 do
+      local ph = (t * 0.015 + i * 0.071) % 1
+      spark(at(off(md, -1 + ph * 2, -0.2 + ((i * 0.37) % 1) * 0.7 + 0.04 * sm.sin(t * 0.3 + i)), D), 34, c, 0.9)
+    end
+  end
+  return n
+end
+
 -- the whole sky of a setting (drawn with the sky, before the world) -> draws
-function M.sky(v, A, eye, set, star)
+function M.sky(v, A, eye, set, star, t)
   local n = 0
   local D = settings.SKY_DIST
   local md = set.main
@@ -168,6 +258,7 @@ function M.sky(v, A, eye, set, star)
     end
     n = n + 2 + set.coma.tail
   end
+  n = n + M.aura(v, A, eye, set, star, t)
   return n
 end
 

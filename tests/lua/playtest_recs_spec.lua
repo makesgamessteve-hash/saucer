@@ -46,7 +46,7 @@ local function pheard(p, s)
 end
 local function new_state(n)
   local st = {}
-  game.init(st, { seed = 42, players = n or 1 })
+  game.init(st, { legacy_pins = true, seed = 42, players = n or 1 })
   for _, p in ipairs(st.players) do p.mode, p.panel = "helm", false end
   return st
 end
@@ -384,7 +384,7 @@ describe("the pickpocket (recommendation 6)", function()
 end)
 
 describe("the tow bill (recommendation 7)", function()
-  it("costs a little at home (add-fun-fixes), credits then Charge at danger 2+", function()
+  it("costs a little at home (add-fun-fixes), credits then tow debt at danger 2+ (add-havens-debt)", function()
     local st = new_state()
     local p = st.players[1]
     p.credits = 500
@@ -404,15 +404,18 @@ describe("the tow bill (recommendation 7)", function()
     expect(p.credits).to_be(420)
     p.credits, p.ship.charge = 20, 100
     p.tow_last = nil -- a fresh tow (add-fun-fixes: tows close together cost more)
+    -- add-havens-debt: the unpaid part is tow debt now, never Charge (the bots' retreat trap)
     local paid, chg = hull.bill(st, p)
     expect(paid).to_be(20)
-    expect(chg).to_be(60)
-    expect(p.ship.charge).to_be(40)
+    expect(chg).to_be(0)
+    expect(p.ship.charge).to_be(100)
+    expect(p.debt).to_be(60)
     p.credits, p.ship.charge = 0, 10
     p.tow_last = nil -- a fresh tow (add-fun-fixes: tows close together cost more)
     paid, chg = hull.bill(st, p)
-    expect(chg).to_be(10)
-    expect(p.ship.charge).to_be(0)
+    expect(chg).to_be(0)
+    expect(p.ship.charge).to_be(10)
+    expect(p.debt).to_be(140)
     -- a real Fold Retreat reports it
     p.credits, p.ship.charge = 100, 80
     p.ship.hull = 0
@@ -420,10 +423,11 @@ describe("the tow bill (recommendation 7)", function()
     run(st, nil, 1)
     expect(pheard(p, "Tow bill")).to_be(true)
     expect(p.credits).to_be(20)
+    if st.sector_id ~= g.spine[2] then game.enter_sector(st, g.spine[2]) end -- the first retreat towed us to a Haven
     p.credits, p.ship.charge, p.ship.hull = 0, 80, 0
     p.tow_last = nil -- a fresh tow (add-fun-fixes: tows close together cost more)
     run(st, nil, 1)
-    expect(pheard(p, "Charge.")).to_be(true)
+    expect(pheard(p, "is tow debt")).to_be(true)
   end)
 end)
 

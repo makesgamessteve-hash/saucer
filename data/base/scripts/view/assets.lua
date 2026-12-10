@@ -727,9 +727,56 @@ function M.outer_detail(set, d)
   return dm.near
 end
 
+-- add-civ-cohorts: ruin and city mesh sets are freed once they have gone unused for a while. Every system brings
+-- new ruins (and past ring 6 new civs every few systems), and a set holds hundreds of meshes, so a long session
+-- used to run the engine out of meshes (4096). A set drawn in the last CHUNK_IDLE requests is never freed (so a
+-- system with many ruins never thrashes); beyond CHUNK_KEEP sets, the least recently drawn idle ones go. A freed
+-- set is rebuilt the same way if it is needed again (it is a pure function of the ruin), so nothing looks different.
+M.CHUNK_KEEP = 6
+M.CHUNK_IDLE = 400
+local chunk_seq, chunk_order = 0, {}
+
+local function free_id(id) if type(id) == "number" then saucer.mesh.free(id) end end
+-- free every mesh a ruin set holds (built at once or on demand) -> how many
+function M.free_set(set)
+  local n = 0
+  local function f(id) if type(id) == "number" then free_id(id) n = n + 1 end end
+  for _, ch in ipairs(set.chunks or {}) do f(ch.mesh) f(ch.floor) f(ch.lights) f(ch.detail) end
+  for _, d in pairs(set.districts or {}) do
+    f(d.mesh) f(d.glow)
+    if d.near then
+      f(d.near.mesh) f(d.near.lights)
+      for i = #outer_live, 1, -1 do if outer_live[i] == d then table.remove(outer_live, i) end end
+      d.near = nil
+    end
+  end
+  for _, b in pairs(set.beacons or {}) do f(b.mesh) end
+  if set.horizon then f(set.horizon.mesh) end
+  if set.lod then f(set.lod.mesh) end
+  set.freed = true
+  return n
+end
+
+-- how many ruin sets are built now
+function M.chunk_sets() return #chunk_order end
+
+local function evict_chunks()
+  if #chunk_order <= M.CHUNK_KEEP then return end
+  table.sort(chunk_order, function(x, y) return cache.chunks[x]._used < cache.chunks[y]._used end)
+  while #chunk_order > M.CHUNK_KEEP do
+    local h = chunk_order[1]
+    local set = cache.chunks[h]
+    if chunk_seq - set._used <= M.CHUNK_IDLE then break end
+    table.remove(chunk_order, 1)
+    M.free_set(set)
+    cache.chunks[h] = nil
+  end
+end
+
 function M.ruin_chunks(ruin, origin)
+  chunk_seq = chunk_seq + 1
   local hit = cache.chunks and cache.chunks[ruin.hash]
-  if hit then return hit end
+  if hit then hit._used = chunk_seq return hit end
   cache.chunks = cache.chunks or {}
   local k = M.styled_kit(ruin)
   local by_room = {}
@@ -874,7 +921,10 @@ function M.ruin_chunks(ruin, origin)
   -- the camera comes near, see M.chunk_detail); city sky bridges get a chunk
   out.ruin, out.origin, out.kit = ruin, origin, k
   if k.id == "city" then out.links = { center = c, radius = rad, links = true } end
+  out._used = chunk_seq
   cache.chunks[ruin.hash] = out
+  chunk_order[#chunk_order + 1] = ruin.hash
+  evict_chunks()
   return out
 end
 

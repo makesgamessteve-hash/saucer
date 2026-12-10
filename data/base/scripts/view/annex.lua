@@ -235,7 +235,7 @@ function M.draw_interior(v, state, p, host, emit)
   end
   local keys = {}
   local prog = annex.progress(host)
-  for bay, id in pairs(prog.rooms or {}) do keys[#keys + 1] = { bay = bay, id = id } end
+  for bay, id in pairs(annex.rooms_map(host)) do keys[#keys + 1] = { bay = bay, id = id } end
   table.sort(keys, function(a, b) return a.bay < b.bay end)
   for _, e in ipairs(keys) do n = n + draw_room(v, A, host, e.bay, e.id, emit) end
   for _, o in ipairs(state.players or {}) do
@@ -265,8 +265,7 @@ function M.lights(v, host, tick)
     v:light({ kind = "point", pos = { 0, 2.45, (i - 0.5) * annex.SEG },
               color = { 0.85, 0.92, 1.0 }, intensity = 16, range = 11, haze = 0.05 })
   end
-  local prog = annex.progress(host)
-  for bay, id in pairs(prog.rooms or {}) do
+  for bay, id in saucer.util.sorted_pairs(annex.rooms_map(host)) do
     local box = annex.room_box(host, bay)
     if box then
       local cx, cz = (box[1] + box[3]) / 2, (box[2] + box[4]) / 2

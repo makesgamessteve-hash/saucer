@@ -87,6 +87,8 @@ function M.sell(state, p, trader_idx, uid)
   if not price then return false, "not for sale" end
   items.remove(p, uid)
   p.credits = (p.credits or 0) + price
+  -- add-havens-debt: half of every sale pays off tow debt
+  if p.debt then p.debt_repaid = require("sim.haven").repay(p, price) end
   p.sold = (p.sold or 0) + 1
   M.saturate(state, trader_idx, M.key(it))
   return true, price, it
@@ -103,7 +105,10 @@ function M.stock(state, trader_idx)
   local epoch = M.epoch(state)
   local tr = state.traders and state.traders[trader_idx]
   local sold = tr and tr.sold and tr.sold.epoch == epoch and tr.sold or {}
-  local tier = math.min(3, 1 + ((state.sector_id or 1) - 1) // 2)
+  local sid = state.sector_id or 1
+  local tier = math.min(3, 1 + (sid - 1) // 2)
+  local info = sid > 7 and require("sim.galaxy").sector(state.seed, sid)
+  if info then tier = math.min(3, 1 + info.ring // 2) end -- plane systems: the ring sets the stock tier
   local base = saucer.seed_child(saucer.seed_child(state.seed or 0, "stock", (state.sector_id or 1) * 64 + trader_idx), "epoch", epoch)
   local out = {}
   for k = 1, e.stock_count do

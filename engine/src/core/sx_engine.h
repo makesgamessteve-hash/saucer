@@ -42,6 +42,8 @@ typedef struct sx_options {
   char screenshot[512];
   int64_t screenshot_tick;
   int restore_every_tick;
+  char hash_skip[256]; /* --hash-skip a,b: leave these top-level state keys out of the state hash (projection checks
+                          of a deliberate state change against an older recording) */
   int width, height;
   int coop;
   int split_keyboard; /* add-wider-dark: P2 on the right half of the keyboard */
@@ -58,6 +60,7 @@ typedef struct sx_options {
   int net_players;     /* host: players in the session (2-4) */
   int net_delay;       /* input delay in ticks */
   int hardcore;        /* --hardcore: a new game starts in Hardcore */
+  int legacy_pins;     /* add-story-pull --legacy-pins: a new game keeps the 7 pinned legacy sectors */
   int relic_slice;     /* add-relic-stations --relic-slice: a new game adds the Vyrr relic and starts at its maw */
   int materials;       /* add-material-system --materials off|lite|full, -1 = the platform default */
   char script_arg[128]; /* --script-arg: read by a test script with saucer.test.arg() */

@@ -83,7 +83,7 @@ end
 
 -- how urgent a message is: 3 = act now, 2 = advice, 1 = news
 local URGENT = { "LOCKED", "CLAMPED", "THE WARDEN", "FOLD RETREAT", "LOCKDOWN", "TAGGED", "SITE ALARM", "latched on", "pocket is light",
-                 "CRITICAL", "HARDCORE" }
+                 "CRITICAL", "HARDCORE", "is tow debt" }
 local ADVICE = { "TIP:", "Wait:", "Tow bill", "stirs", "Snatcher", "Clamp", "Fold jump waiting" }
 function M.urgency(text)
   for _, k in ipairs(URGENT) do if text:find(k, 1, true) then return 3 end end
@@ -834,8 +834,8 @@ function M.jump(v, state, p, compact)
   local t
   if j.spool >= 0 then t = string.format("FOLD CORE SPOOLING %.1f", j.spool)
   elseif not j.yes[tostring(p.index)] then
-    t = string.format(narrow and "P%d: %s? TAB AGREES" or "P%d: JUMP TO %s? TAB TO AGREE", j.by, g.sectors[j.to].name:upper())
-  else t = string.format("JUMP TO %s %d/%d", g.sectors[j.to].name:upper(), n, #state.players) end
+    t = string.format(narrow and "P%d: %s? TAB AGREES" or "P%d: JUMP TO %s? TAB TO AGREE", j.by, galaxy.sector(state.seed, j.to).name:upper())
+  else t = string.format("JUMP TO %s %d/%d", galaxy.sector(state.seed, j.to).name:upper(), n, #state.players) end
   v:text(math.max(2, W // 2 - #t * 4), compact and H // 2 - 16 or narrow and H // 2 - 30 or 46, t, j.spool >= 0 and CYAN or AMBER)
   -- the spool: a widening fold ring and a tint that builds toward the jump
   if j.spool >= 0 then
@@ -1242,6 +1242,22 @@ function M.touch(v, state, p)
     n = n + 1
   end
   return n
+end
+
+-- add-story-pull (endless plane Phase 4): the signal badge's words -> text, colour, or nil without a beacon.
+-- "SIGNAL 3/5 BRG 041 R2" inside the cone, "NO SIGNAL: BRG 041 R2" outside it, and while the Witness waits for a
+-- civ you cannot read yet, who blocks it.
+function M.signal_line(state)
+  local beacon = require("sim.beacon")
+  local n, c = beacon.signal(state)
+  if not n then return nil end
+  local t = n > 0 and string.format("SIGNAL %d/5 %s", n, beacon.words(c)) or ("NO SIGNAL: " .. beacon.words(c))
+  if c.blocker then
+    local met = false
+    for _, p in ipairs(state.players or {}) do if p.met and p.met[c.blocker.id] then met = true end end
+    t = t .. string.format(" - NEEDS %s %s 25%%", met and "" or "UNMET", c.blocker.name:upper()):gsub("  ", " ")
+  end
+  return t, n > 0 and CYAN or DIM, n
 end
 
 return M

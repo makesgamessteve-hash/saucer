@@ -114,7 +114,7 @@ function M.generate(seed, m, galaxy)
   local secs = {}
   local function sector_of(sid)
     if not secs[sid] then
-      local info = galaxy and galaxy.sectors[sid]
+      local info = galaxy and require("sim.galaxy").sector(seed, sid)
       secs[sid] = { sec = sectorm.generate(seed, sid, sid ~= 1 and info or nil), name = info and info.name or "Home Drift" }
     end
     return secs[sid]

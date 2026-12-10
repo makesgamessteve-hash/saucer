@@ -17,7 +17,7 @@ local function heard(p, text)
   return false
 end
 
-T.assert(game.VERSION == 26, "state version is 26")
+T.assert(game.VERSION == 27, "state version is 27")
 T.assert(get().home == nil, "a new game has no home table")
 T.wait(5)
 T.assert(ap.pick(T, 1, get, "Get up"), "got up")
@@ -53,5 +53,5 @@ p.annex_run.body.pos = { (box[1] + box[3]) / 2, 0, (box[2] + box[4]) / 2 }
 T.assert(pets.hatch(T.state(), p, it.uid, game.ctx), "the moth egg hatched in the habitat")
 T.assert(pets.count(get()) == 2, "two pets live in the house")
 T.assert(pets.take(T.state(), get(), pet.id, game.ctx) == false, "a pet cannot be taken")
-T.assert(game.VERSION == 26, "version still 26")
+T.assert(game.VERSION == 27, "version still 27")
 T.assert(true, "pets path finished")

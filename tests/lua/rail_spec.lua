@@ -232,7 +232,7 @@ describe("what the wrist says", function()
     st.mystery.mode = "off"
     expect(rail.mission_lines(st, p, 22)[1][1]).to_be("SANDBOX")
     local old = st.sector_id
-    st.sector_id = 9999
+    st.sector_id = -5 -- an id that names no system
     expect(rail.sector(st)).to_be(nil)
     st.sector_id = old
   end)

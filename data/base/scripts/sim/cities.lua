@@ -266,16 +266,20 @@ function M.clue_text(state, site, ruin, district)
 end
 
 -- where a body pulls: gravity in g (1 = the Earth-like pull the flight model is tuned for)
-function M.gravity(ruin)
+-- add-aspects: with the state given, a Weight system's gravity hazard makes the pull heavier (sim/aspects.lua)
+function M.gravity(ruin, state)
   if not M.is_city(ruin) then return 0 end
   local k = require("sim.ruin").kit_of(ruin.kit)
-  return k.city.gravity or 0
+  local g = k.city.gravity or 0
+  local hz = state and g > 0 and require("sim.aspects").hazard(state.seed, state.sector_id)
+  if hz then g = g * hz.city end
+  return g
 end
 
 -- the Charge a saucer spends this tick to hold its height under a pull above 1 g, and whether it sinks
 -- (no Charge left). Below 1 g, and in the horizontal, flight is free: nothing can trap a hull.
-function M.pull(ruin, charge, dt)
-  local g = M.gravity(ruin)
+function M.pull(ruin, charge, dt, state)
+  local g = M.gravity(ruin, state)
   if g <= 1 then return 0, false end
   local cost = (g - 1) * M.HOVER_COST * dt
   if charge <= 0 then return 0, true end
@@ -337,7 +341,7 @@ function M.panel_rows(state, p, site, ruin, panel)
   if not M.is_city(ruin) then return { { text = "No city here", enabled = false } } end
   local pos = p.ship.pos
   local here = M.district_at(ruin, pos)
-  local g = M.gravity(ruin)
+  local g = M.gravity(ruin, state)
   local on, n = M.grid(state, site, ruin)
   local rows = { { text = string.format("%s CITY grid %d/%d  %s", ruin.city.body:upper(), on, n,
     g > 1 and string.format("%.1f g, hovering costs Charge", g) or (g > 0 and "light pull" or "free flight")), enabled = false, hint = "You are over: " .. here.label } }
@@ -353,7 +357,7 @@ function M.panel_rows(state, p, site, ruin, panel)
     rows[#rows + 1] = { text = string.format("%-16s %-4s %5dm %s", pd.label, live and "LIVE" or "DARK", d // 1, M.compass(pos, pd.pos)),
                         enabled = false, hint = hint }
   end
-  rows[#rows + 1] = { text = "Sector map", act = function(st, pl) panel.open(pl, "map") end }
+  rows[#rows + 1] = { text = "Star map", act = function(st, pl) panel.open(pl, "map") end }
   return rows
 end
 

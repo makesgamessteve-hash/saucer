@@ -61,20 +61,25 @@ end
 
 function M.has_blueprint(p, civ_id)
   local r = p.archive_rewards and p.archive_rewards[civ_id]
-  return r ~= nil and r["50"] == true
+  local s = p.survey_rewards and p.survey_rewards[civ_id] -- add-story-pull: an atlas page's blueprint counts too
+  return (r ~= nil and r["50"] == true) or (s ~= nil and s["50"] == true)
 end
 
-local function reward(state, p, civ, step, ctx)
-  local r = p.archive_rewards[civ.id] or {}
-  p.archive_rewards[civ.id] = r
+-- the 25 / 50 / 100% rewards; `book` is "Xenoarchive" (p.archive_rewards) or "Atlas" (p.survey_rewards)
+local function reward(state, p, civ, step, ctx, book)
+  book = book or "Xenoarchive"
+  local store = book == "Atlas" and "survey_rewards" or "archive_rewards"
+  p[store] = p[store] or {}
+  local r = p[store][civ.id] or {}
+  p[store][civ.id] = r
   local k = tostring(step)
   if r[k] then return false end
   r[k] = true
   if step == 25 then
     require("sim.books").add(p, "lore:" .. civ.id)
-    ctx.msg(state, p, "Xenoarchive 25%: a " .. civ.name .. " lore page is on your shelf")
+    ctx.msg(state, p, book .. " 25%: a " .. civ.name .. " lore page is on your shelf")
   elseif step == 50 then
-    ctx.msg(state, p, string.format("Xenoarchive 50%%: %s blueprint, their relics sell for %d%% more", civ.name,
+    ctx.msg(state, p, string.format("%s 50%%: %s blueprint, their relics sell for %d%% more", book, civ.name,
       math.floor(M.BLUEPRINT_BONUS * 100 + 0.5)))
   else
     local items = require("sim.items")
@@ -82,7 +87,7 @@ local function reward(state, p, civ, step, ctx)
       rarity = "relic", category = "curio", ident = true, unique = true }, 3, civ.id)
     it.hot = false
     p.hold[#p.hold + 1] = it
-    ctx.msg(state, p, "Xenoarchive 100%: the " .. civ.name .. " signature piece is in your hold")
+    ctx.msg(state, p, book .. " 100%: the " .. civ.name .. " signature piece is in your hold")
   end
   ctx.fx(state, p, "echo")
   return true
@@ -110,10 +115,38 @@ function M.record(state, p, item, ctx)
   return true
 end
 
+-- add-story-pull (endless plane Phase 4): atlas pages. A civ's page fills with the systems the party has visited
+-- in its zones (state.atlas_log.survey, sim/atlas.lua); a full page is tune().survey systems. The steps and
+-- rewards are the Xenoarchive's (lore page, blueprint, signature piece).
+function M.survey_count(state, civ_id)
+  return state.atlas_log and state.atlas_log.survey and state.atlas_log.survey[civ_id] or 0
+end
+function M.survey(state, civ_id)
+  local full = require("lib.data").load("galaxy/story.lua").survey
+  return math.min(100, M.survey_count(state, civ_id) * 100 // full)
+end
+
+-- survey_record(state, civ, ctx): after the page of `civ` grew, every player gets the steps it has reached
+function M.survey_record(state, civ, ctx)
+  local pct = M.survey(state, civ.id)
+  for _, p in ipairs(state.players) do
+    for _, step in ipairs(M.STEPS) do
+      if pct >= step then reward(state, p, civ, step, ctx, "Atlas") end
+    end
+  end
+  return pct
+end
+
 -- panel rows: one line per civ met (percent and traits), then Close
 function M.rows(state, p)
   local rows = {}
-  for _, civ in ipairs(civs.universe(state.seed)) do
+  -- add-civ-cohorts: the roster, then any far-cohort civ met (its id names its index)
+  local list = {}
+  for _, civ in ipairs(civs.universe(state.seed)) do list[#list + 1] = civ end
+  for id in saucer.util.sorted_pairs(p.met or {}) do
+    if type(id) == "string" and id:match("_c%d+$") then list[#list + 1] = civs.by_id(state.seed, id) end
+  end
+  for _, civ in ipairs(list) do
     if (p.met or {})[civ.id] then
       local pct = M.percent(state, p, civ.id)
       local cat = M.catalog(civ)
@@ -123,9 +156,20 @@ function M.rows(state, p)
       rows[#rows + 1] = { text = string.format("%-8s %3d%%  %s", civ.name, pct, table.concat(got, " ")), enabled = false }
       rows[#rows + 1] = { text = "  " .. civ.body .. " " .. civ.shape .. ", " .. civ.temperament .. ", " .. civ.fate,
         enabled = false }
+      local n = M.survey_count(state, civ.id)
+      if n > 0 then
+        rows[#rows + 1] = { text = string.format("  atlas page %3d%%  %d system%s surveyed", M.survey(state, civ.id), n,
+          n == 1 and "" or "s"), enabled = false }
+      end
     end
   end
   if #rows == 0 then rows[1] = { text = "No civilizations met yet", enabled = false } end
+  -- add-story-pull: the atlas log, newest first
+  local log = require("sim.atlas").log_rows(state, 8)
+  if #log > 0 then
+    rows[#rows + 1] = { text = string.format("ATLAS LOG  %d discoveries", state.atlas_log.n), enabled = false }
+    for _, r in ipairs(log) do rows[#rows + 1] = r end
+  end
   rows[#rows + 1] = { text = "Close", act = function(_, pl) pl.panel = false end }
   return rows
 end

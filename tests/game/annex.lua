@@ -16,7 +16,7 @@ local function heard(p, text)
   return false
 end
 
-T.assert(game.VERSION == 26, "state version is 26")
+T.assert(game.VERSION == 27, "state version is 27")
 T.assert(get().home == nil, "a new game has no home table")
 T.wait(5)
 T.assert(get().home == nil, "stepping does not create the Annex")
@@ -41,5 +41,5 @@ T.assert(get().credits == credits, "rooms are not paid for with credits")
 local ok, why = galaxy.propose(T.state(), get(), 2, game.ctx)
 T.assert(not ok and why == "Someone is in the Annex", "folding is refused")
 T.assert(heard(get(), "Someone is in the Annex"), "the refusal is said out loud")
-T.assert(game.VERSION == 26, "version still 26")
+T.assert(game.VERSION == 27, "version still 27")
 T.assert(true, "annex path finished")

@@ -193,7 +193,10 @@ function M.rows(state, p, ctx)
         act = function(st, pl) M.pick(st, pl, uid, ctx) end }
     end
   end
-  if #rows == 0 then rows[1] = { text = "Nothing to identify or decode", enabled = false } end
+  -- add-wonders-coop: the Archivist files the atlas log's new discoveries
+  local arch = require("sim.crew").lab_row(state, p, ctx)
+  if #rows == 0 and not arch then rows[1] = { text = "Nothing to identify or decode", enabled = false } end
+  if arch then rows[#rows + 1] = arch end
   rows[#rows + 1] = { text = "Close", act = function(_, pl) pl.panel = false end }
   return rows
 end

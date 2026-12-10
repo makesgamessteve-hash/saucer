@@ -131,16 +131,16 @@ if(SAUCER_BUILD_TESTS)
   add_test(NAME game_interior COMMAND ${HL} --seed 42 --script tests/game/interior.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME game_fold COMMAND ${HL} --seed 42 --script tests/game/fold.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME game_tractor COMMAND ${HL} --seed 42 --script tests/game/tractor.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-  add_test(NAME game_city COMMAND ${HL} --seed 42 --script tests/game/city.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_city COMMAND ${HL} --seed 42 --legacy-pins --script tests/game/city.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # add-realistic-lighting: light switches, sun outside, lamps inside, shadow presets
   # add-relic-stations: the first relic slice (the debug entry adds the Vyrr warren relic to the sector)
   add_test(NAME game_relic COMMAND ${HL} --seed 42 --relic-slice --script tests/game/relic.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME game_relic_seed7 COMMAND ${HL} --seed 7 --relic-slice --script tests/game/relic.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-  add_test(NAME game_relic_play COMMAND ${HL} --seed 42 --script tests/game/relic_play.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-  add_test(NAME game_relic_locks COMMAND ${HL} --seed 42 --script tests/game/relic_locks.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-  add_test(NAME game_relic_locks_seed7 COMMAND ${HL} --seed 7 --script tests/game/relic_locks.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-  add_test(NAME game_megacity COMMAND ${HL} --seed 42 --script tests/game/megacity.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-  add_test(NAME game_megacity_seed7 COMMAND ${HL} --seed 7 --script tests/game/megacity.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_relic_play COMMAND ${HL} --seed 42 --legacy-pins --script tests/game/relic_play.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_relic_locks COMMAND ${HL} --seed 42 --legacy-pins --script tests/game/relic_locks.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_relic_locks_seed7 COMMAND ${HL} --seed 7 --legacy-pins --script tests/game/relic_locks.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_megacity COMMAND ${HL} --seed 42 --legacy-pins --script tests/game/megacity.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_megacity_seed7 COMMAND ${HL} --seed 7 --legacy-pins --script tests/game/megacity.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME game_lighting COMMAND ${HL} --seed 42 --script tests/game/lighting.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # the home test saves and loads: give each run its own user dir so parallel ctest runs cannot race
   add_test(NAME game_home COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-home --quiet
@@ -268,9 +268,9 @@ if(SAUCER_BUILD_TESTS)
            --user-dir ${USERDIR}-dock-ret --quiet --seed 42 --ticks 60000 --script tests/game/dock.lua
            --restore-every-tick WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # add-dock-land-eva slice 3: land on a wreck, a moon, a planet, an asteroid, a rooftop pad and a plaza; the ground gives way
-  add_test(NAME game_land_anywhere COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-land --quiet
+  add_test(NAME game_land_anywhere COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --legacy-pins --user-dir ${USERDIR}-land --quiet
            --seed 42 --ticks 60000 --script tests/game/land_anywhere.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
-  add_test(NAME game_land_anywhere_restore_every_tick COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR}
+  add_test(NAME game_land_anywhere_restore_every_tick COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --legacy-pins
            --user-dir ${USERDIR}-land-ret --quiet --seed 42 --ticks 60000 --script tests/game/land_anywhere.lua
            --restore-every-tick WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # add-dock-land-eva slice 4: the EVA kit: helmet, jetpack, return assist, emergency teleport
@@ -288,12 +288,15 @@ if(SAUCER_BUILD_TESTS)
   add_test(NAME game_excursion_seed7 COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-excursion7
            --quiet --seed 7 --ticks 40000 --script tests/game/excursion.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # milestone 8: four local players, party fold jumps, the multi-sector mystery to an ending
-  add_test(NAME game_widerdark COMMAND ${HL} --seed 42 --coop --viewports 4 --ticks 90000 --script tests/game/widerdark.lua
+  add_test(NAME game_widerdark COMMAND ${HL} --seed 42 --coop --viewports 4 --ticks 90000 --legacy-pins --script tests/game/widerdark.lua
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # the inputs-only co-op session behind tests/replays/coop_seed42.srep
   add_test(NAME game_coop_replay COMMAND ${HL} --seed 42 --coop --viewports 4 --script tests/game/coop_replay.lua
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # true 3D flight: vertical flight and a multi-level derelict traversal
+  # add-havens-debt: the bots' retreat trap (b05b: seed 2026, hardcore) is escapable
+  add_test(NAME game_retreat_trap COMMAND ${HL} --seed 2026 --hardcore --script tests/game/retreat_trap.lua
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME game_vertical COMMAND ${HL} --seed 42 --script tests/game/vertical.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME game_derelict3d COMMAND ${HL} --seed 42 --script tests/game/derelict3d.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME game_derelict3d_seed7 COMMAND ${HL} --seed 7 --script tests/game/derelict3d.lua
@@ -336,6 +339,32 @@ if(SAUCER_BUILD_TESTS)
     # add-material-system: the material shading is render-only; every replay plays to the same hashes with it off
     add_test(NAME replay_${name}_materials_off COMMAND ${HL} --play ${r} --materials off WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   endforeach()
+  # plane-under-the-game (VERSION 27): the VERSION 26 recordings still play to their hashes once the fields the
+  # endless plane added on purpose are projected out (atlas, plane_hash) and version reads 26: nothing else drifted
+  foreach(name slice_seed42 coop_seed42)
+    add_test(NAME replay_${name}_v26_projected COMMAND ${HL} --play tests/fixtures/replays/${name}_v26.srep
+             --legacy-pins --materials off --hash-skip atlas,plane_hash,version=26,atlas_log,pacing WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  endforeach()
+  # add-zones-planner: the zone tuning and name marks changed the plane, so its hash in the state (plane_hash) moved;
+  # the VERSION 27 recordings from before it replay with the old plane hash put back: nothing else drifted
+  foreach(name slice_seed42 coop_seed42)
+    add_test(NAME replay_${name}_v27_projected COMMAND ${HL} --play tests/fixtures/replays/${name}_v27.srep
+             --legacy-pins --materials off --hash-skip plane_hash=-98651246339562237,atlas_log,pacing WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  endforeach()
+  # add-story-pull: a new game now lays the mystery on plane clue cells (sim/beacon.lua), so its echoes, story beats
+  # and layout key moved on purpose. The add-zones-planner recordings replay in the legacy layout (--legacy-pins,
+  # which adds no layout key) with the new discovery log and pacing director projected out: nothing else drifted
+  foreach(name slice_seed42 coop_seed42)
+    add_test(NAME replay_${name}_zones_projected COMMAND ${HL} --play tests/fixtures/replays/${name}_zones.srep
+             --legacy-pins --materials off --hash-skip atlas_log,pacing,plane_hash=-5798689690358144296 WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  endforeach()
+  # add-havens-debt: the Haven lattice changed which systems are Havens, so the plane's hash in the state moved; the
+  # add-story-pull recordings replay with the old plane hash put back (and no lit relays): nothing else drifted
+  foreach(name slice_seed42 coop_seed42)
+    add_test(NAME replay_${name}_story_projected COMMAND ${HL} --play tests/fixtures/replays/${name}_story.srep
+             --materials off --hash-skip plane_hash=-5798689690358144296,relays WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  endforeach()
+  # (add-story-pull: these older recordings are of pinned universes too, so they replay with --legacy-pins)
   # add-material-system: the golden shots need the windowed game, Xvfb and python3 (off by default, run locally)
   option(SAUCER_GOLDEN_SHOTS "add the material golden-shot test (needs the game build, xvfb-run, python3)" OFF)
   if(SAUCER_GOLDEN_SHOTS)

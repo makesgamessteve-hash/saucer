@@ -36,6 +36,9 @@ local visit = require("sim.visit")
 local excursion = require("sim.excursion")
 -- add-wider-dark
 local civs = require("sim.civs")
+local atlas = require("sim.atlas")
+local aspects = require("sim.aspects")
+local plane = require("sim.plane")
 local galaxy = require("sim.galaxy")
 local archive = require("sim.archive")
 local megacity = require("sim.citymega") -- add-alien-cities-2
@@ -84,6 +87,7 @@ M.extra_solids = {}
 
 function M.rebuild(state)
   M.state_ref = state
+  galaxy.use(state.seed, state.layout) -- add-story-pull: a restored state brings its layout back
   saucer.physics.clear()
   for _, b in ipairs(M.extra_solids) do saucer.physics.add_box(b[1], b[2], 1) end
   -- add-dock-land-eva: every station's hangar bay
@@ -329,7 +333,7 @@ function M.new_player(index, pos, yaw)
   return p
 end
 
-M.VERSION = 26 -- state version; saves made by a newer game are refused
+M.VERSION = 27 -- state version; saves made by a newer game are refused
 
 function M.init(state, ctx)
   require("sim.garden").reset_queue()
@@ -339,9 +343,13 @@ function M.init(state, ctx)
   require("sim.pets").reset_cache()
   M.state_ref = state
   local seed = ctx.seed
-  state.version = M.VERSION  -- v26: bedroom fold door and the Annex (add-fold-annex); v25: home layout overrides, edit mode, guest home-life (add-home-layout); v24: generated planets under body cities, concentric plans, shader-lit globes (add-generated-planets); v23: relic shape fixes; v21: styled relics use non-rectangular room-plan patterns (vary-relic-room-plans); v20: relics in far sectors, guarded, with their explored rooms and scans remembered (add-relic-stations, plan phase 8); v19: alien stations, bigger, move the trader, the far hangar and grow an alien wing inside (add-alien-stations); v18: realistic lighting (add-realistic-lighting); v17: suspicion meters, site alarms, guarded finds, cover, power cells, Spotters (add-strategic-sentries); v16: the fun fixes (add-fun-fixes); v15: megastructure stations move the trader and the far hangar (add-huge-stations); v14: landing gear, the hull hatch and the suit (add-dock-land-eva); v13: the run story (add-run-story); v12: sliding doors keep a goal and a hold timer (fix-bedroom-door); v11: seed-plus-diff saves (save format 3); v10: playtest recommendations (add-playtest-recs); v9: the wider dark (add-wider-dark); v8: on-foot excursions; v7: station visits
+  state.version = M.VERSION  -- v27: the endless plane under the game: plane sector ids, reach in light years, the atlas (plane-under-the-game); v26: bedroom fold door and the Annex (add-fold-annex); v25: home layout overrides, edit mode, guest home-life (add-home-layout); v24: generated planets under body cities, concentric plans, shader-lit globes (add-generated-planets); v23: relic shape fixes; v21: styled relics use non-rectangular room-plan patterns (vary-relic-room-plans); v20: relics in far sectors, guarded, with their explored rooms and scans remembered (add-relic-stations, plan phase 8); v19: alien stations, bigger, move the trader, the far hangar and grow an alien wing inside (add-alien-stations); v18: realistic lighting (add-realistic-lighting); v17: suspicion meters, site alarms, guarded finds, cover, power cells, Spotters (add-strategic-sentries); v16: the fun fixes (add-fun-fixes); v15: megastructure stations move the trader and the far hangar (add-huge-stations); v14: landing gear, the hull hatch and the suit (add-dock-land-eva); v13: the run story (add-run-story); v12: sliding doors keep a goal and a hold timer (fix-bedroom-door); v11: seed-plus-diff saves (save format 3); v10: playtest recommendations (add-playtest-recs); v9: the wider dark (add-wider-dark); v8: on-foot excursions; v7: station visits
   state.seed = seed
   state.tick = 0
+  -- add-story-pull: a new game lays the story on the plane; --legacy-pins (and a save from before, sim/save.lua)
+  -- keeps the 7 pinned legacy sectors. Only a plane universe stores the key, so a pinned state hashes as before.
+  state.layout = (not ctx.legacy_pins) and "plane" or nil
+  galaxy.use(seed, state.layout)
   civs.use(seed)
   state.sector_id = 1
   state.sector = sector.generate(seed)
@@ -352,7 +360,7 @@ function M.init(state, ctx)
   -- the Witness's translation gate is the civ of the site it waits in
   for _, e in ipairs(state.mystery.echoes) do
     if e.gate then
-      local fs = sector.generate(seed, e.sector, g.sectors[e.sector])
+      local fs = sector.generate(seed, e.sector, galaxy.sector(seed, e.sector))
       local c = fs.sites[e.site] and civs.get(seed, fs.sites[e.site].civ)
       e.gate_civ = c and c.id or nil
     end
@@ -383,6 +391,11 @@ function M.init(state, ctx)
   for i = 1, n do msg(state, state.players[i], "You wake up in your saucer. Press Use to get up.") end
   if ctx.hardcore then state.hardcore = true end
   requests.ensure(state)
+  -- endless plane (Phase 1): Home and everything within the party's reach are on the map from the start, and the
+  -- plane's hash joins the state, so peers whose plane differs (a mod, a version) desync at the first comparison
+  state.atlas = atlas.new()
+  atlas.reveal(state, 1)
+  state.plane_hash = plane.hash(seed)
   -- add-relic-stations: the debug entry adds the Vyrr relic and starts the party at its maw
   if ctx.relic_slice then relic.spawn_slice(state) end
 end
@@ -390,9 +403,8 @@ end
 -- add-wider-dark: (re)generate sector `sid` into state.sector and its
 -- derived data; sentries start fresh (as after a load)
 function M.load_sector(state, sid)
-  local g = galaxy.generate(state.seed)
   state.sector_id = sid
-  state.sector = sector.generate(state.seed, sid, g.sectors[sid])
+  state.sector = sector.generate(state.seed, sid, galaxy.sector(state.seed, sid))
   state.bolts = {}
   state.sentries = {}
   state.alarm = {}
@@ -415,7 +427,7 @@ function M.warm_jump(state, dt)
   if warm.key ~= key then warm.key, warm.sites, warm.done = key, false, false end
   if warm.done then return end
   if not warm.sites then
-    warm.sites = sector.generate(state.seed, j.to, galaxy.generate(state.seed).sectors[j.to]).sites
+    warm.sites = sector.generate(state.seed, j.to, galaxy.sector(state.seed, j.to)).sites
     return
   end
   local gen = require("sim.relicgen")
@@ -427,21 +439,32 @@ function M.warm_jump(state, dt)
   warm.done = true
 end
 
-function M.enter_sector(state, to)
+function M.enter_sector(state, to, tow)
+  local from_id = state.sector_id or 1
+  -- add-havens-debt: what the jump costs each saucer (a lit relay at either end cuts it; a tow is free)
+  local cost = {}
+  for i, p in ipairs(state.players) do cost[i] = tow and 0 or require("sim.haven").jump_charge(state, p, to) end
   coop.undock_all(state, ctx_fns)
   galaxy.stash(state)
-  local g = galaxy.generate(state.seed)
-  local info = g.sectors[to]
+  local info = galaxy.sector(state.seed, to)
+  local first_visit = not atlas.visited(state, info)
   local next_sector = sector.generate(state.seed, to, info)
-  local fresh = { traders = trade.new_traders(next_sector), nests = {}, caches = {}, locks = {}, grids = {},
+  -- add-havens-debt: a system's Drift Gleaning waits near arrival the first time its world is made
+  local fresh = { traders = trade.new_traders(next_sector), nests = {}, caches = { require("sim.haven").gleaning(state.seed, to, next_sector) }, locks = {}, grids = {},
                   vault = to == 1 and { pos = vec.copy(next_sector.vault.pos), taken = false } or false,
                   decoys = {}, gifts = {}, lockdowns = {}, twins = {} }
   galaxy.unstash(state, to, fresh)
   M.load_sector(state, to)
+  -- add-story-pull: what arriving discovers goes in the atlas log (before the reveal marks it visited); a civ's
+  -- atlas page that grew hands out its steps
+  for _, civ in ipairs(atlas.arrive(state, from_id, to)) do archive.survey_record(state, civ, ctx_fns) end
+  -- endless plane: on the jump tick (a sim event, so every peer agrees) the atlas reveals every system within the
+  -- party's best reach plus the sight halo round the new system; those are what the next jump can pick from
+  local found = atlas.reveal(state, to)
   local n = #state.players
   for i, p in ipairs(state.players) do
     local ship = p.ship
-    ship.charge = math.max(0, ship.charge - galaxy.core(p).charge)
+    ship.charge = math.max(0, ship.charge - cost[i])
     ship.pos = galaxy.formation(state.sector, i, n)
     local d = vec.sub(state.sector.trader.pos, ship.pos)
     ship.yaw = saucer.math.atan2(d[1], d[3])
@@ -455,9 +478,39 @@ function M.enter_sector(state, to)
     local names = {}
     for _, ci in ipairs(info.civs) do names[#names + 1] = civs.get(state.seed, ci).name end
     msg(state, p, string.format("Fold jump complete: %s, danger %d (%s)", info.name, info.danger, table.concat(names, ", ")))
+    if found > 0 then msg(state, p, string.format("Star map: %d new system%s in sight", found, found == 1 and "" or "s")) end
+    local hz = aspects.hazard(state.seed, to)
+    if hz then msg(state, p, aspects.describe(hz)) end
+    -- add-civ-cohorts: crossing the Veil, and the first civ of a far cohort
+    if info.veil then msg(state, p, "You cross the Veil: every aspect blurs here, and wonders come twice as often.") end
+    if info.plane and first_visit then
+      for _, ci in ipairs(info.civs or {}) do
+        local cv = civs.get(state.seed, ci)
+        if cv and cv.cohort then
+          msg(state, p, string.format("The %s built here: a %s cohort, older and stranger than anything nearer Home.", cv.name, cv.look))
+        end
+      end
+    end
     if info.heart and mystery.active(state.mystery) then msg(state, p, "The Heart site looms ahead. Its core waits for the Heart Key.") end
+    -- add-havens-debt: a Haven, its Drift Gleaning and a wonder's aspect part
+    if tow then msg(state, p, string.format("TOWED to the Haven %s: the trader there repairs you; pay your debt by selling.", info.name)) end
+    if info.haven and not tow then msg(state, p, "A Haven: a safe dock, repairs, and a Relay beacon to light by docking.") end
+    if to ~= 1 and first_visit then msg(state, p, "Drift Gleaning near arrival: free salvage, no sentries (beam it up).") end
+    -- add-wonders-coop: a wonder on the first arrival, and the lead it gives
+    local wd = first_visit and require("sim.goingons").wonder(state, to)
+    if wd then
+      msg(state, p, string.format("A wonder: %s. %s", wd.name, require("sim.goingons").lead(state, to) or ""))
+    end
+    local part = first_visit and require("sim.haven").part_of(state.seed, to)
+    if part then
+      local it = items.stamp(p, part, 1, nil)
+      p.hold[#p.hold + 1] = it
+      msg(state, p, string.format("The wonder yields a %s: a Fold Core part (T%d).", it.name,
+        ({ lens = 4, keel = 5, knot = 6 })[it.part]))
+    end
     fx(state, p, "grow")
   end
+  require("sim.crew").arrived(state, to) -- add-wonders-coop: the route's hop flown, the tune spent
   saucer.events.emit({ type = "fold_jump", to = to })
 end
 
@@ -894,6 +947,7 @@ function M.pick_up(state, p, cand, site_idx)
   if cand.kind == "echo" then
     p.looted[cand.key] = true
     mystery.found(state.mystery, cand.echo, p.index)
+    atlas.note(state, "clue", cand.echo, state.mystery.echoes[cand.echo].carrier) -- add-story-pull
     local it = items.stamp(p, cand.item, 1, civ and civ.id)
     it.hot = false -- Echoes are never lost
     p.hold[#p.hold + 1] = it
@@ -961,12 +1015,13 @@ function M.pick_up(state, p, cand, site_idx)
     local got = 0
     while #c.items > 0 and #p.hold < upgrades.hold_slots(p) do
       local it = table.remove(c.items, 1)
-      it.hot = true
+      if not it.uid then it = items.stamp(p, it, 1, nil) end -- add-havens-debt: a Drift Gleaning's finds
+      it.hot = not c.glean
       p.hold[#p.hold + 1] = it
       got = got + 1
     end
     if #c.items == 0 then table.remove(state.caches, cand.index) end
-    msg(state, p, string.format("Recovered %d item%s from your cache", got, got == 1 and "" or "s"))
+    msg(state, p, string.format(c.glean and "Gleaned %d item%s from the drift: sell them at any trader" or "Recovered %d item%s from your cache", got, got == 1 and "" or "s"))
     fx(state, p, "pickup")
   elseif cand.kind == "fold_anchor" then
     -- add-fold-annex: a relic vault's fold anchor. It is not sold.
@@ -1121,7 +1176,7 @@ end
 function M.entry_text(state, p, site)
   local cr = rt.ruins[site]
   if cities.is_city(cr) then
-    local g = cities.gravity(cr)
+    local g = cities.gravity(cr, state)
     return string.format("Entering a %s city (grid %s): %s", cr.city.body, select(2, cities.summary(state, site, cr)),
       g > 1 and string.format("%.1f g, hovering costs Charge - the hangar refills it", g) or "free flight")
   end
@@ -1135,6 +1190,7 @@ end
 
 local function world_step(state, p, dt)
   local ship = p.ship
+  require("sim.crew").step(state, p, dt, ctx_fns) -- add-wonders-coop: Navigator jobs, the Gleaning's regrowth
   local site = M.site_at(ship.pos)
   if site ~= p.site then
     if p.site ~= 0 then excursion.left_site(state, p, p.site, ctx_fns) end
@@ -1143,6 +1199,10 @@ local function world_step(state, p, dt)
     if site ~= 0 and ship.size == 2 then p.seat_dives = (p.seat_dives or 0) + 1 end
     p.site = site
     -- add-wider-dark: entering a site files its civ in your Xenoarchive
+    if site ~= 0 then -- add-story-pull: a site entered for the first time is a discovery
+      local st = state.sector.sites[site]
+      atlas.note(state, "site", tostring(state.sector_id or 1) .. ":" .. site, st.kit .. " " .. site)
+    end
     if site ~= 0 and archive.meet(p, civ_of(state.sector.sites[site])) then
       msg(state, p, "New civilization: the " .. civ_of(state.sector.sites[site]).name .. " (Xenoarchive)")
     end
@@ -1153,7 +1213,7 @@ local function world_step(state, p, dt)
   local cr = site ~= 0 and rt.ruins[site] or nil
   local hangar = cities.is_city(cr) and cities.in_hangar(cr, ship.pos)
   if cities.is_city(cr) and not hangar and not ship.morph and p.mode ~= "foot" and not p.berth then
-    local cost, sink = cities.pull(cr, ship.charge, dt)
+    local cost, sink = cities.pull(cr, ship.charge, dt, state)
     ship.charge = ship.charge - cost
     if sink then ship.pos = mover(state, p)(ship, { 0, -cities.SINK * dt, 0 }) end
   end
@@ -1171,6 +1231,13 @@ local function world_step(state, p, dt)
   end
   -- add-relic-stations: a Villa resting in a relic's cradle bay refills at half the open-space rate
   local regen = (site == 0 or hangar) and home.regen_factor(state, p) or (site ~= 0 and relic.cradle_regen(state, p))
+  -- add-aspects: a plane system's mild hazard (heat, cold, gravity; sim/aspects.lua). None at Home or in the legacy
+  -- sectors, so nothing changes there.
+  local hz = aspects.hazard(state.seed, state.sector_id)
+  if hz and regen then regen = (regen == true and 1 or regen) * hz.charge end
+  if hz and hz.drain > 0 and site == 0 and not p.docked and not p.berth and p.mode ~= "foot" and p.mode ~= "wake" then
+    ship.charge = math.max(0, ship.charge - hz.drain * dt)
+  end
   if shipm.update(ship, dt, regen) == "done" then
     msg(state, p, "Configuration: " .. configs.get(ship.size).name)
   end
@@ -1195,6 +1262,12 @@ local function world_step(state, p, dt)
   local docked = trade.docked_at(state, p)
   if docked and not p.docked then
     p.last_trader = docked
+    -- add-havens-debt: docking at a Haven lights its Relay beacon and marks it as the way home
+    local hv = require("sim.haven")
+    if (state.sector_id or 1) ~= 1 and hv.is_haven(state.seed, state.sector_id or 1) then -- (Home: the default)
+      p.last_haven = state.sector_id or 1
+      if hv.light(state, state.sector_id or 1) then msg(state, p, "Relay beacon lit: jumps from and to this Haven cost 40% less Charge.") end
+    end
     local tr = (state.sector.traders or {})[docked]
     msg(state, p, string.format("Docked at the %s. Walk to the trade terminal to sell.", tr and tr.outpost and "city outpost" or "trader"))
     fx(state, p, "bank")
@@ -1202,12 +1275,22 @@ local function world_step(state, p, dt)
   p.docked = docked or false
   lab.step(state, p, dt, ctx_fns)
   kitchen.step(state, p, dt, ctx_fns)
-  hull.regen(ship, dt * buffs.factor(state, p, "hull_regen"), p.site == 0)
+  hull.regen(ship, dt * buffs.factor(state, p, "hull_regen"), p.site == 0, hz and hz.shield)
   if ship.hull <= 0 then
     local from = p.site
     local cache = hull.retreat(state, p, trader_pos(state, p))
     p.site = M.site_at(ship.pos)
-    msg(state, p, "FOLD RETREAT: the hull gave out and you folded back to the trader.")
+    -- add-havens-debt: alone, a retreat outside a Haven tows you on to the nearest one (free of Charge); in co-op
+    -- the party stays together at this trader
+    local hv = require("sim.haven")
+    local here = state.sector_id or 1
+    local tow_to
+    if #state.players == 1 and not hv.is_haven(state.seed, here) and not state.jump then
+      tow_to = hv.nearest(state.seed, here)
+      if tow_to == here then tow_to = nil end
+    end
+    msg(state, p, tow_to and string.format("FOLD RETREAT: the hull gave out; you are TOWED to the Haven %s.",
+      galaxy.sector(state.seed, tow_to).name) or "FOLD RETREAT: the hull gave out and you folded back to the trader.")
     if (p.retreat_lost or 0) > 0 then
       msg(state, p, string.format("The fold tore away %d hot item%s for good.", p.retreat_lost, p.retreat_lost == 1 and "" or "s"))
     end
@@ -1219,11 +1302,17 @@ local function world_step(state, p, dt)
     end
     if p.last_bill then
       local b = p.last_bill
-      msg(state, p, b.charge > 0 and string.format("Tow bill %d c: you paid %d c and %d Charge.", b.bill, b.paid, b.charge // 1)
+      -- add-wonders-coop: short enough for the two message lines (the full rule is on the STAT page)
+      msg(state, p, (b.debt or 0) > 0 and string.format("Tow bill %d c: paid %d c, %d c is tow debt (owe %d c; sales repay).",
+        b.bill, b.paid, b.debt, p.debt or 0)
         or string.format("Tow bill: %d c for the fold-back at danger %d.", b.bill, galaxy.sector(state.seed, state.sector_id or 1).danger))
     end
     msg(state, p, "The hull mends slowly in open space; the trade terminal repairs it at once.")
     fx(state, p, "grow")
+    if tow_to then
+      M.enter_sector(state, tow_to, true)
+      p.site = 0
+    end
   end
   local m = state.mystery
   if p.site == 0 and m.vault_revealed and not m.vault_open and state.vault and vec.dist(ship.pos, state.vault.pos) < 80 then
@@ -1621,6 +1710,7 @@ function M.step(state, cmds, dt)
   coop.step(state, ctx_fns)
   twin.step(state, ctx_fns)
   heart.step(state, ctx_fns)
+  require("sim.pacing").step(state, ctx_fns) -- add-story-pull: leads after quiet minutes
   M.warm_jump(state, dt)
   galaxy.step(state, dt, ctx_fns, M.enter_sector)
 end
@@ -1631,7 +1721,7 @@ visit.register_panels(ctx_fns)
 -- add-wider-dark panels
 panel.register("citymap", { title = function(state, p) return "CITY MAP" end,
   rows = function(state, p) return cities.panel_rows(state, p, p.site, rt.ruins[p.site], panel) end })
-panel.register("map", { title = "SECTOR MAP", rows = function(state, p) return galaxy.rows(state, p, ctx_fns) end })
+panel.register("map", { title = "SYSTEMS", rows = function(state, p) return galaxy.rows(state, p, ctx_fns) end })
 panel.register("fold_warn", { title = "FOLD WARNING", rows = function(state, p) return galaxy.warn_rows(state, p, ctx_fns) end })
 panel.register("party", { title = "PARTY", rows = function(state, p) return coop.rows(state, p, ctx_fns) end })
 panel.register("archive", { title = "XENOARCHIVE", rows = function(state, p) return archive.rows(state, p) end })

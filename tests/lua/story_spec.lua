@@ -12,7 +12,7 @@ local diff = require("sim.diff")
 
 local function new_state(seed, n)
   local st = {}
-  game.init(st, { seed = seed or 42, players = n or 1 })
+  game.init(st, { legacy_pins = true, seed = seed or 42, players = n or 1 })
   return st
 end
 local function story_of(seed)

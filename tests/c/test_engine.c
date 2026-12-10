@@ -121,13 +121,13 @@ TEST(shadows_option) {
 /* add-material-system, add-relic-stations: --materials, --relic-slice and --script-arg */
 TEST(materials_relic_options) {
   sx_options o;
-  char *full[] = {"x", "--materials", "lite", "--relic-slice", "--script-arg", "frames"};
+  char *full[] = {"x", "--materials", "lite", "--relic-slice", "--script-arg", "frames", "--legacy-pins"};
   char *bad[] = {"x", "--materials", "shiny"}, *none[] = {"x", "--materials"};
   sx_options_default(&o);
-  CHECK(o.materials == -1 && !o.relic_slice && o.script_arg[0] == 0);
-  CHECK(parse(&o, 6, full) && o.materials == SX_MATERIALS_LITE && o.relic_slice && strcmp(o.script_arg, "frames") == 0);
+  CHECK(o.materials == -1 && !o.relic_slice && !o.legacy_pins && o.script_arg[0] == 0);
+  CHECK(parse(&o, 7, full) && o.materials == SX_MATERIALS_LITE && o.relic_slice && o.legacy_pins && strcmp(o.script_arg, "frames") == 0);
   CHECK(!parse(&o, 3, bad) && !parse(&o, 2, none));
-  CHECK(strstr(sx_usage(), "--relic-slice") != NULL && strstr(sx_usage(), "--materials") != NULL);
+  CHECK(strstr(sx_usage(), "--legacy-pins") != NULL && strstr(sx_usage(), "--relic-slice") != NULL && strstr(sx_usage(), "--materials") != NULL);
 }
 
 TEST(ticks_for_frame) {

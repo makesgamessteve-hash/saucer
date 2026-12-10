@@ -36,15 +36,19 @@ describe("station settings", function()
     end
   end)
 
-  it("deals every universe a shuffle, so the first fourteen sectors all differ", function()
+  it("deals every universe a shuffle, so the legacy sectors all differ; plane systems take their stub's setting", function()
+    local galaxy = require("sim.galaxy")
     for _, seed in ipairs({ 1, 7, 42, 99991 }) do
       local seen = {}
-      for sid = 1, 14 do
+      for sid = 1, 7 do
         local k = settings.kind_of(seed, sid)
         expect(seen[k.id]).to_be(nil)
         seen[k.id] = true
       end
-      expect(settings.kind_of(seed, 15)).to_be(settings.kind_of(seed, 1))
+      -- add-aspects: a plane system's setting is the one its aspect (or the commons) drew in sim/plane.lua
+      for _, s in ipairs(galaxy.reach(seed, 1, 30)) do
+        if s.plane then expect(settings.kind_of(seed, s.id).id).to_be(s.setting) end
+      end
     end
     local a, b = settings.order(1), settings.order(2)
     local same = true

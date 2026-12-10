@@ -16,7 +16,7 @@ local vec = require("lib.vec")
 
 local function new_state(seed, slice)
   local st = {}
-  game.init(st, { seed = seed or 42, players = 1, relic_slice = slice })
+  game.init(st, { legacy_pins = true, seed = seed or 42, players = 1, relic_slice = slice })
   return st
 end
 local function view()

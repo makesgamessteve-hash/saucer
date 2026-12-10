@@ -151,8 +151,26 @@ function M.sky(state)
   local a = ((seed * 31 + sid * 7919) % 3600) / 3600 * math.pi * 2
   local tilt = 0.3 + ((seed + sid * 104729) % 1000) / 1000 * 0.9
   local band = { math.sin(tilt) * math.cos(a), math.cos(tilt), math.sin(tilt) * math.sin(a), M.BAND }
-  return { key = "sky:" .. seed .. ":" .. sid, sun = star.dir, band = band, seed = (seed * 131 + sid) % 1000003 }
+  local out = { key = "sky:" .. seed .. ":" .. sid, sun = star.dir, band = band, seed = (seed * 131 + sid) % 1000003,
+                sun_k = 1, ambient = 0.04 }
+  -- add-aspects: metal outside reflects its aspect's sky: a hot star in Ember, a dark sky in Hush, a bright milky
+  -- band in Prism ... (s = how pure and far out the system is)
+  local asp = state.seed and require("sim.aspects").of(state.seed, state.sector_id or 1)
+  local k = asp and M.ASPECT_SKY[asp.id]
+  if k then
+    out.key = out.key .. ":" .. asp.id
+    out.sun_k = 1 + ((k.sun_k or 1) - 1) * asp.s
+    out.ambient = 0.04 + ((k.ambient or 0.04) - 0.04) * asp.s
+    band[4] = M.BAND + ((k.band or M.BAND) - M.BAND) * asp.s
+  end
+  return out
 end
+M.ASPECT_SKY = {
+  ember = { sun_k = 1.6, band = 0.2 }, stone = { band = 0.5 }, weight = { sun_k = 0.7, band = 0.55, ambient = 0.03 },
+  hush = { sun_k = 0.5, band = 0.1, ambient = 0.015 }, frost = { sun_k = 1.2, ambient = 0.07 },
+  prism = { sun_k = 1.3, band = 0.65, ambient = 0.08 }, abstract = { band = 0.6 }, tide = { band = 0.45, ambient = 0.06 },
+  verdant = { ambient = 0.06 },
+}
 
 local slot_cache = setmetatable({}, { __mode = "k" })
 local xr_cache = setmetatable({}, { __mode = "k" })
@@ -172,7 +190,8 @@ function M.apply(v, civ, time, xr, sky)
     slots = x
   end
   if sky and saucer.render.skymap then
-    local id = saucer.render.skymap(sky.key, { sun = sky.sun, band = sky.band, seed = sky.seed, ambient = 0.04 })
+    local id = saucer.render.skymap(sky.key, { sun = sky.sun, band = sky.band, seed = sky.seed,
+                                                      sun_k = sky.sun_k or 1, ambient = sky.ambient or 0.04 })
     return v:materials({ time = time, matcap = id, envmap = true, slots = slots })
   end
   local mc = saucer.render.matcap and saucer.render.matcap("matcap:" .. civ.id, civ.matcap or {}, M.AMBIENT) or 0

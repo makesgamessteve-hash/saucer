@@ -196,6 +196,13 @@ M.CITY_DISTANCE = 4600
 M.OUTPOST_GAP = 420 -- m off the city's approach edge to its trader outpost
 function M.city_of(seed, sid)
   if not sid or sid == 1 then return nil end
+  -- add-zones-planner: a plane system's city is its plan's
+  local g = require("sim.galaxy").generate(seed)
+  if sid > #g.sectors then
+    local plan = require("sim.siteplan").plan(seed, sid)
+    if not (plan and plan.city) then return nil end
+    return plan.city.kit, saucer.rng.new(saucer.seed_child(seed, "city", sid))
+  end
   local crng = saucer.rng.new(saucer.seed_child(seed, "city", sid))
   local roll, shift = crng:int(1, 100), crng:int(0, 2)
   -- the three nearest far sectors always hold one city each, one of every body, so every body is
@@ -211,6 +218,7 @@ end
 -- civ builds, spread round the trader in every direction. info is the
 -- galaxy entry: { civs = { universe civ indices }, danger, heart }.
 function M.far(seed, sid, info)
+  if info and info.plane then return M.plane_far(seed, sid, info) end
   local civs = require("sim.civs")
   local rng = saucer.rng.new(saucer.seed_child(seed, "sector", sid))
   local list = info and info.civs or { 1 }
@@ -264,6 +272,59 @@ function M.far(seed, sid, info)
   return out
 end
 
+-- add-zones-planner: a plane system's locale, built from its site plan (sim/siteplan.lua): the hub civ's site first
+-- (the station wears that civ), the derelicts where their anchors put them in the setting, the body city out past
+-- them and a relic placed last, as in the legacy sectors. The legacy sectors keep M.far above, unchanged.
+function M.plane_far(seed, sid, info)
+  local sp = require("sim.siteplan")
+  local plan = sp.plan(seed, sid)
+  local rng = saucer.rng.new(saucer.seed_child(seed, "sector", sid))
+  local sites = {}
+  local n = #plan.sites
+  local turn = rng:float() * saucer.math.tau
+  for i, ps in ipairs(plan.sites) do
+    -- add-story-pull: the Heart system's first site is the Heart, in its civ's first kit, 1100 m out level
+    local heart = info.heart and i == 1 or nil
+    local kit = ps.kit
+    if heart then kit = (require("sim.civs").get(seed, ps.civ).kits or M.KITS)[1] end
+    local ext = M.extent(kit)
+    local P = sp.PLACE[ps.anchor] or sp.PLACE.orbit
+    local a = turn + saucer.math.tau * (i - 1) / n + rng:float() * 0.4
+    local d = rng:int(P[1], P[2])
+    local cy = rng:int(P[3], P[4])
+    if heart then d, cy = 1100, 0 end
+    local pos = { (saucer.math.sin(a) * d - ext[1] / 2) // 1, cy - ext[2] // 2, (saucer.math.cos(a) * d - ext[3] / 2) // 1 }
+    sites[i] = { id = i, pos = pos, seed = saucer.seed_child(seed, "site", sid * 100 + i), kit = kit, civ = ps.civ,
+                 tutorial = false, danger = info.danger or 2, anchor = ps.anchor, variant = ps.variant, heart = heart }
+  end
+  local ckit = plan.city and plan.city.kit
+  if ckit then
+    local crng = saucer.rng.new(saucer.seed_child(seed, "city", sid))
+    local ext = M.extent(ckit)
+    local a = crng:float() * saucer.math.tau
+    local d = M.CITY_DISTANCE + math.max(ext[1], ext[3]) // 2 - 1500 + crng:int(0, 300)
+    local cy = crng:int(-200, 200)
+    sites[#sites + 1] = { id = #sites + 1, pos = { (saucer.math.sin(a) * d - ext[1] / 2) // 1, cy - ext[2] // 2,
+                                                  (saucer.math.cos(a) * d - ext[3] / 2) // 1 },
+                          seed = saucer.seed_child(seed, "site", sid * 100 + #sites + 1), kit = ckit, civ = plan.city.civ,
+                          city = true, tutorial = false, danger = info.danger or 2, anchor = plan.city.anchor }
+  end
+  local obstacles = {}
+  for _, site in ipairs(sites) do obstacles[#obstacles + 1] = site_ball(site) end
+  local tp = M.place_station(seed, sid, obstacles)
+  local out = { id = sid, sites = sites, trader = { pos = tp, variant = plan.hub.variant },
+                arrival = { tp[1] + 60, tp[2] + 20, tp[3] - 260 } }
+  if ckit then
+    local cs = sites[#sites]
+    local ext = M.extent(ckit)
+    out.traders = { out.trader, { pos = { cs.pos[1] + ext[1] // 2, cs.pos[2] + 150, cs.pos[3] - M.OUTPOST_GAP }, outpost = true,
+                                  variant = sp.variant(info.i, info.j, plan.city.civ) } }
+  end
+  local rs = M.relic_site(seed, sid, info, sites, obstacles, tp)
+  if rs then sites[#sites + 1] = rs end
+  return out
+end
+
 -- add-relic-stations §8.4: relics are a site kind of far sectors. Sector RELIC_FIRST always holds one (a few folds
 -- from home in every universe), farther ones RELIC_CHANCE in 100; never the home sector or the Heart's. Its civ is
 -- one of the sector's own; it sits RELIC_DISTANCE out, its whole build box at least RELIC_MARGIN from every other
@@ -275,6 +336,12 @@ M.RELIC_MARGIN = 120
 M.RELIC_TRIES = 16
 function M.relic_of(seed, sid, info)
   if not sid or sid == 1 or (info and info.heart) then return nil end
+  -- add-zones-planner: a plane system's relic is its plan's (ancient and dead zones hold the most)
+  if info and info.plane then
+    local ci = require("sim.siteplan").plan(seed, sid).relic
+    if not ci then return nil end
+    return ci, saucer.rng.new(saucer.seed_child(seed, "relic", sid))
+  end
   local rng = saucer.rng.new(saucer.seed_child(seed, "relic", sid))
   local roll = rng:int(1, 100)
   if sid < M.RELIC_FIRST then return nil end
@@ -343,8 +410,11 @@ end
 -- generator keeps this one unlike every earlier relic of its species (sim/relicgen.lua generate)
 function M.relic_siblings(seed, sid, ci)
   local g = require("sim.galaxy").generate(seed)
+  -- add-zones-planner: on the plane there is no sector order: the siblings are same-civ relics within 4 cells that
+  -- rank lower by hash (sim/siteplan.lua)
+  if sid > #g.sectors then return require("sim.siteplan").siblings(seed, sid, ci) end
   local out = {}
-  for s = M.RELIC_FIRST, sid - 1 do
+  for s = M.RELIC_FIRST, math.min(sid - 1, #g.sectors) do
     if g.sectors[s] and M.relic_of(seed, s, g.sectors[s]) == ci then
       out[#out + 1] = saucer.seed_child(seed, "relic_site", s)
     end
