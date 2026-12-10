@@ -827,7 +827,7 @@ describe("hive kit, map, HUD and music", function()
     render.render(wv, saucer.util.readonly(st), 1)
     rail.pin, p.panel = nil, open
     expect(wv.texts).to_contain("DECOYS 2")
-    expect(v.texts).to_contain("SECTOR MAP")
+    expect(v.texts).to_contain("SYSTEMS")
     expect(v.texts).to_contain("SPOOLING")
     st.jump.spool = -1
     local v2 = fake_view({ player = 2, index = 2 })

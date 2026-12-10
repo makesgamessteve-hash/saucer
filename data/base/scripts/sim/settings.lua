@@ -103,8 +103,17 @@ end
 -- the setting of sector sid -> the M.LIST entry
 -- (tools/shots/settings.lua sets M.force to a setting id to show every setting; nil in play)
 M.force = nil
+-- add-aspects: a plane system (sim/galaxy.lua) has the setting and star its aspect drew (sim/plane.lua); the
+-- legacy sectors keep the seeded shuffle below
+local function plane_info(seed, sid)
+  if not sid or sid <= 1 then return nil end
+  local g = require("sim.galaxy").sector(seed, sid)
+  return g and g.plane and g or nil
+end
 function M.kind_of(seed, sid)
   if M.force then return M.BY_ID[M.force] end
+  local g = plane_info(seed, sid)
+  if g and M.BY_ID[g.setting] then return M.BY_ID[g.setting] end
   local o = M.order(seed)
   return M.LIST[o[((sid or 1) - 1) % #o + 1]]
 end
@@ -149,6 +158,8 @@ function M.of(seed, sid, sector)
   local kind = M.kind_of(seed, sid)
   local h = hash(math.floor(seed) & 0x7fffffff, sid, 97)
   local sk = kind.stars[h % #kind.stars + 1]
+  local g = plane_info(seed, sid)
+  if g and M.STARS[g.star] and not (#kind.stars == 1 and kind.stars[1] == "none") then sk = g.star end
   local sdef = M.STARS[sk]
   local star = { kind = sk, name = sdef.name, color = sdef.color, k = sdef.k, size = sdef.size * (kind.star_size or 1),
                  pair = sdef.pair }
@@ -173,9 +184,38 @@ function M.of(seed, sid, sector)
                       night = b.night, ice = b.ice, rings = b.rings, tilt = b.tilt, bank = b.bank, glow = b.glow, craters = b.craters }
   end
   if kind.field then out.field = M.field(seed, sid, kind.field, tp, sector) end
+  M.tint(out, require("sim.aspects").of(seed, sid))
   cache[key] = out
   cache_order[#cache_order + 1] = key
   if #cache_order > 32 then cache[table.remove(cache_order, 1)] = nil end
+  return out
+end
+
+-- add-aspects: an aspect colours its system: worlds toward its body colour, the sky's lanes, bands and rocks and
+-- the star's light toward its tint, and its air toward its fog, more the purer and further out it is.
+-- out.aspect = { id, name, s, tint, aura } tells the view which going-on to draw. (No aspect: nothing changes.)
+M.TINT = { body = 0.55, atmo = 0.45, sky = 0.45, star = 0.25, fog = 0.8 }
+function M.tint(out, a)
+  if not a then return out end
+  local am = require("sim.aspects")
+  local row, s = a.row, a.s
+  out.aspect = { id = a.id, name = a.name, s = s, tint = row.tint, aura = row.aura }
+  for _, b in ipairs(out.bodies) do
+    b.color = am.mix(b.color, row.body, M.TINT.body * s)
+    b.atmo = am.mix(b.atmo, row.tint, M.TINT.atmo * s)
+  end
+  local st = out.star
+  st.color = am.mix(st.color, row.tint, M.TINT.star * s)
+  if st.pair then st.pair = am.mix(st.pair, row.tint, M.TINT.star * s) end
+  if out.band then out.band = am.mix(out.band, row.tint, M.TINT.sky * s) end
+  if out.lane then out.lane = { am.mix(out.lane[1], row.tint, M.TINT.sky * s), am.mix(out.lane[2], row.tint, M.TINT.sky * s) } end
+  if out.coma then out.coma = { color = am.mix(out.coma.color, row.tint, M.TINT.sky * s), tail = out.coma.tail } end
+  if out.disk then out.disk = { color = am.mix(out.disk.color, row.tint, M.TINT.sky * s) } end
+  if out.field then out.field.color = am.mix(out.field.color, row.body, M.TINT.body * s) end
+  if row.fog then
+    local base = out.fog and out.fog.color or row.fog
+    out.fog = { color = am.mix(base, row.fog, M.TINT.fog * s), k = out.fog and out.fog.k or 1 }
+  end
   return out
 end
 

@@ -42,12 +42,13 @@ end
 -- hits; in open space (outside every site) the hull also mends slowly, at
 -- hull_regen per second (playtest-1: before this the hull never mended, so
 -- the Steady buff, which scales dt, did nothing for it)
-function M.regen(ship, dt, open_space)
+-- (shield_k: an aspect hazard's factor on shield regeneration, sim/aspects.lua; nil = 1)
+function M.regen(ship, dt, open_space, shield_k)
   M.ensure(ship)
   local t = tune()
   ship.since_hit = ship.since_hit + dt
   if ship.since_hit >= t.shield_delay and not ship.morph then
-    ship.shield = math.min(100, ship.shield + t.shield_regen * require("sim.ship").mult(ship, "shield_regen") * dt)
+    ship.shield = math.min(100, ship.shield + t.shield_regen * require("sim.ship").mult(ship, "shield_regen") * dt * (shield_k or 1))
     if open_space and ship.hull > 0 then
       ship.hull = math.min(100, ship.hull + (t.hull_regen or 0) * dt)
     end

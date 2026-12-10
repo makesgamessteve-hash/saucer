@@ -38,10 +38,10 @@ end
 
 -- a dotted circle of radius r px
 local function ring(v, cx, cy, r, col)
-  local n = math.max(12, math.floor(r * 0.8))
+  local n = math.max(16, math.floor(r * 1.6))
   for k = 0, n - 1 do
     local a = k * saucer.math.tau / n
-    v:rect(cx + saucer.math.cos(a) * r, cy - saucer.math.sin(a) * r, 1, 1, col)
+    v:rect(cx + saucer.math.cos(a) * r - 1, cy - saucer.math.sin(a) * r - 1, 2, 2, col)
   end
 end
 
@@ -65,7 +65,7 @@ function M.draw(v, state, x, y, w, h, viewer)
   -- the viewer's reach round where the party is
   local core = galaxy.core(viewer or {})
   local hp = at(here)
-  ring(v, hp[1], hp[2], core.reach * k, { 0.3, 0.55, 0.45, 1 })
+  ring(v, hp[1], hp[2], core.reach * k, { 0.35, 0.85, 0.6, 1 })
   -- every revealed system in view
   local C = plane.tune().cell
   local span = zoom.ly + C
@@ -80,7 +80,7 @@ function M.draw(v, state, x, y, w, h, viewer)
           if p and inside(p) then
             local col = s.aspect and (s.ring or 0) >= 1 and M.ASPECT[s.aspect] or M.COMMONS
             if not atlas.visited(state, s) then col = { col[1] * 0.6, col[2] * 0.6, col[3] * 0.6, 1 } end
-            local sz = s.plane and 1 or 2
+            local sz = s.plane and 2 or 3
             v:rect(p[1] - sz, p[2] - sz, sz * 2 + 1, sz * 2 + 1, col)
             if res[s.id] and state.tick % 40 < 28 then
               v:rect(p[1] - 4, p[2] - 4, 9, 1, s.heart and PINK or AMBER)

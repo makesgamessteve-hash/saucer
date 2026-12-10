@@ -186,7 +186,10 @@ function M.sector(seed, id)
   if stub then
     out = { id = id, key = stub.key, i = i, j = j, x = stub.x, y = stub.y, name = stub.name,
             pos = { stub.x, 0, stub.y }, links = {}, civs = civs_of(seed, stub), danger = stub.danger,
-            depth = stub.ring, ring = stub.ring, aspect = stub.aspect, plane = true }
+            depth = stub.ring, ring = stub.ring, aspect = stub.aspect, plane = true,
+            -- add-aspects: what sim/aspects.lua and sim/settings.lua read
+            flavour = stub.flavour, strength = stub.strength, purity = stub.purity, tier = stub.tier, veil = stub.veil,
+            star = stub.star, setting = stub.setting }
   end
   sys_memo.t[id] = out
   sys_memo.n = sys_memo.n + 1
@@ -437,8 +440,13 @@ function M.rows(state, p, ctx)
   local core = M.core(p)
   local here = M.sector(state.seed, cur)
   local asp = here.aspect and plane.aspect_list()[here.aspect].name or "Commons"
-  local rows = { { text = string.format("Here: %s R%d %s (danger %d)  Fold Core T%d: %d ly, %d CHG", here.name,
-    here.ring or 0, asp, here.danger, p.fold_tier or 1, core.reach, core.charge), enabled = false } }
+  -- (short enough for one panel line: R ring, d danger, T Fold Core tier and its reach)
+  local rows = { { text = string.format("Here: %s R%d %s d%d T%d %dly", here.name,
+    here.ring or 0, asp, here.danger, p.fold_tier or 1, core.reach), enabled = false,
+    hint = string.format("Fold Core T%d: %d ly a jump, %d CHG", p.fold_tier or 1, core.reach, core.charge) } }
+  -- add-aspects: a plane system's mild hazard, said where you choose the next jump
+  local hz = require("sim.aspects").hazard(state.seed, cur)
+  if hz then rows[#rows + 1] = { text = require("sim.aspects").describe(hz), enabled = false } end
   local j = state.jump
   if j then
     local target = M.sector(state.seed, j.to)

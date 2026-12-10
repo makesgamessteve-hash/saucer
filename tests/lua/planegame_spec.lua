@@ -180,7 +180,8 @@ describe("the plane under the game", function()
     panel.open(p, "map")
     local rows = panel.rows(st, p)
     expect(rows[1].text:find("Here: Home Drift", 1, true) ~= nil).to_be(true)
-    expect(rows[1].text:find("18 ly", 1, true) ~= nil).to_be(true)
+    expect(rows[1].text:find("18ly", 1, true) ~= nil).to_be(true)
+    expect(rows[1].hint:find("18 ly a jump", 1, true) ~= nil).to_be(true)
     local legacy, plane_rows = 0, 0
     for _, r in ipairs(rows) do
       if r.sector then

@@ -204,9 +204,11 @@ local function build(seed, i, j)
   -- the commons near Home, else the top aspect (or now and then its neighbour, more often where the blend is even)
   local src = T.commons
   local ai = asp.top
+  local flavour = nil -- add-aspects: the aspect this system's star, setting and look come from (nil: the commons)
   if asp.s >= 0.35 then
     if rng:float() > asp.purity then ai = asp.second end
     src = A[ai]
+    flavour = ai
   else
     rng:float()
   end
@@ -221,7 +223,7 @@ local function build(seed, i, j)
   return {
     key = M.key(i, j), i = i, j = j, x = x, y = y, d = d, home = home,
     ring = ring, tier = tier, veil = asp.veil,
-    aspect = asp.top, aspect2 = asp.second, purity = asp.purity, strength = asp.s, w = asp.w,
+    aspect = asp.top, aspect2 = asp.second, purity = asp.purity, strength = asp.s, w = asp.w, flavour = flavour,
     zone = zone, star = star, setting = setting, haven = haven, wonder = wonder,
     danger = danger_of(ring, tier, asp, zone, haven),
     name = mark .. ring .. "-" .. num,

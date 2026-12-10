@@ -37,6 +37,7 @@ local excursion = require("sim.excursion")
 -- add-wider-dark
 local civs = require("sim.civs")
 local atlas = require("sim.atlas")
+local aspects = require("sim.aspects")
 local plane = require("sim.plane")
 local galaxy = require("sim.galaxy")
 local archive = require("sim.archive")
@@ -464,6 +465,8 @@ function M.enter_sector(state, to)
     for _, ci in ipairs(info.civs) do names[#names + 1] = civs.get(state.seed, ci).name end
     msg(state, p, string.format("Fold jump complete: %s, danger %d (%s)", info.name, info.danger, table.concat(names, ", ")))
     if found > 0 then msg(state, p, string.format("Star map: %d new system%s in sight", found, found == 1 and "" or "s")) end
+    local hz = aspects.hazard(state.seed, to)
+    if hz then msg(state, p, aspects.describe(hz)) end
     if info.heart and mystery.active(state.mystery) then msg(state, p, "The Heart site looms ahead. Its core waits for the Heart Key.") end
     fx(state, p, "grow")
   end
@@ -1130,7 +1133,7 @@ end
 function M.entry_text(state, p, site)
   local cr = rt.ruins[site]
   if cities.is_city(cr) then
-    local g = cities.gravity(cr)
+    local g = cities.gravity(cr, state)
     return string.format("Entering a %s city (grid %s): %s", cr.city.body, select(2, cities.summary(state, site, cr)),
       g > 1 and string.format("%.1f g, hovering costs Charge - the hangar refills it", g) or "free flight")
   end
@@ -1162,7 +1165,7 @@ local function world_step(state, p, dt)
   local cr = site ~= 0 and rt.ruins[site] or nil
   local hangar = cities.is_city(cr) and cities.in_hangar(cr, ship.pos)
   if cities.is_city(cr) and not hangar and not ship.morph and p.mode ~= "foot" and not p.berth then
-    local cost, sink = cities.pull(cr, ship.charge, dt)
+    local cost, sink = cities.pull(cr, ship.charge, dt, state)
     ship.charge = ship.charge - cost
     if sink then ship.pos = mover(state, p)(ship, { 0, -cities.SINK * dt, 0 }) end
   end
@@ -1180,6 +1183,13 @@ local function world_step(state, p, dt)
   end
   -- add-relic-stations: a Villa resting in a relic's cradle bay refills at half the open-space rate
   local regen = (site == 0 or hangar) and home.regen_factor(state, p) or (site ~= 0 and relic.cradle_regen(state, p))
+  -- add-aspects: a plane system's mild hazard (heat, cold, gravity; sim/aspects.lua). None at Home or in the legacy
+  -- sectors, so nothing changes there.
+  local hz = aspects.hazard(state.seed, state.sector_id)
+  if hz and regen then regen = (regen == true and 1 or regen) * hz.charge end
+  if hz and hz.drain > 0 and site == 0 and not p.docked and not p.berth and p.mode ~= "foot" and p.mode ~= "wake" then
+    ship.charge = math.max(0, ship.charge - hz.drain * dt)
+  end
   if shipm.update(ship, dt, regen) == "done" then
     msg(state, p, "Configuration: " .. configs.get(ship.size).name)
   end
@@ -1211,7 +1221,7 @@ local function world_step(state, p, dt)
   p.docked = docked or false
   lab.step(state, p, dt, ctx_fns)
   kitchen.step(state, p, dt, ctx_fns)
-  hull.regen(ship, dt * buffs.factor(state, p, "hull_regen"), p.site == 0)
+  hull.regen(ship, dt * buffs.factor(state, p, "hull_regen"), p.site == 0, hz and hz.shield)
   if ship.hull <= 0 then
     local from = p.site
     local cache = hull.retreat(state, p, trader_pos(state, p))
@@ -1640,7 +1650,7 @@ visit.register_panels(ctx_fns)
 -- add-wider-dark panels
 panel.register("citymap", { title = function(state, p) return "CITY MAP" end,
   rows = function(state, p) return cities.panel_rows(state, p, p.site, rt.ruins[p.site], panel) end })
-panel.register("map", { title = "SECTOR MAP", rows = function(state, p) return galaxy.rows(state, p, ctx_fns) end })
+panel.register("map", { title = "SYSTEMS", rows = function(state, p) return galaxy.rows(state, p, ctx_fns) end })
 panel.register("fold_warn", { title = "FOLD WARNING", rows = function(state, p) return galaxy.warn_rows(state, p, ctx_fns) end })
 panel.register("party", { title = "PARTY", rows = function(state, p) return coop.rows(state, p, ctx_fns) end })
 panel.register("archive", { title = "XENOARCHIVE", rows = function(state, p) return archive.rows(state, p) end })
