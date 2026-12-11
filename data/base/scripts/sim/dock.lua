@@ -335,6 +335,7 @@ function M.station_door_step(state, p, ctx)
     path = {}, work = false, warned = 0, area = "hall", deploy = false,
   }
   p.excursion.path[1] = vec.copy(p.excursion.body.pos)
+  require("sim.faunaai").leave(state, p, require("sim.faunaai").key(p), ctx) -- add-station-fauna: refunds, drop the herd
   p.station = false
   p.mode = "foot"
   p.suited = false

@@ -1155,6 +1155,8 @@ function M.render(v, state, p)
     end
   end
   n = n + M.draw_folk(v, A, state, p, L)
+  -- add-station-fauna: the station's creatures and plants
+  n = n + require("view.fauna").draw(v, A, state, p, L, eye)
   -- your hand, the coin in it, and the saucer folding into it / growing out of it
   local hand = M.hand_pose(eye, yaw, pitch)
   local st = p.station

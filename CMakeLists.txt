@@ -250,6 +250,17 @@ if(SAUCER_BUILD_TESTS)
            --restore-every-tick WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   add_test(NAME game_station_seed7 COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-station7
            --quiet --seed 7 --ticks 40000 --script tests/game/station.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  # add-station-fauna: a station's herd on foot (curious and shy, never hostile, snatched credits come back)
+  add_test(NAME game_fauna COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-fauna --quiet
+           --seed 42 --ticks 40000 --script tests/game/fauna.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_fauna_restore_every_tick COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR}
+           --user-dir ${USERDIR}-fauna-ret --quiet --seed 42 --ticks 40000 --script tests/game/fauna.lua
+           --restore-every-tick WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  # add-station-fauna F4: relic creatures press the Villa gently aside, a leviathan naps across a door, limpets ride the dome
+  add_test(NAME game_relicfauna COMMAND ${HL} --seed 42 --relic-slice --script tests/game/relicfauna.lua
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  add_test(NAME game_relicfauna_seed7 COMMAND ${HL} --seed 7 --relic-slice --script tests/game/relicfauna.lua
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
   # add-alien-stations: dock at a big alien station, walk its alien wing, leave from the far hangar in a pod
   add_test(NAME game_alien COMMAND saucer_headless --root ${CMAKE_SOURCE_DIR} --user-dir ${USERDIR}-alien --quiet
            --seed 42 --ticks 40000 --script tests/game/alien.lua WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
