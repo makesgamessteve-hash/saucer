@@ -1333,7 +1333,9 @@ function M.draw(v, A, state, cam, xr, time)
   local core = set.rooms[r.relic.core]
   if show[r.relic.core] and render.visible(cam, core.center, core.radius, xr) then M.engine(v, A, r, time, opts) end
   st.phenomena = require("view.phenomena").draw(v, A, r, show, cam, time, opts)
-  st.fauna = require("view.relicfauna").draw(v, A, r, show, cam, time) -- add-station-fauna
+  -- add-station-fauna: the creatures, limpets riding this view's saucer
+  local fp = state.players and state.players[v.player or 1]
+  st.fauna = require("view.relicfauna").draw(v, A, r, show, { pos = cam.pos, ship = fp and fp.ship and fp.ship.pos }, time)
   st.landmarks = require("view.landmarks").draw(v, r, civ, show, time, opts)
   st.heaps = require("view.relicdecay").draw(v, r, civ, show, opts)
   -- Seat-locks: the shutter while closed, the socket's glow (brighter while the Seat turns it)

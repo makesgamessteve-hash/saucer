@@ -1550,6 +1550,7 @@ step_player_inner = function(state, p, cmd, dt)
   if cmd:pressed("use") and not used_edit then use(state, p) end
   if p.mode == "helm" then relic.lock_step(state, p, cmd, dt, ctx_fns) end
   relic.play_step(state, p, ctx_fns)
+  require("sim.relicfauna").step(state, p, dt) -- add-station-fauna: the soft push in relics
   if cmd:pressed("scan") then scan(state, p) end
   if cmd:pressed("jam") then jam(state, p) end
   if cmd:pressed("decoy") then M.decoy(state, p) end
