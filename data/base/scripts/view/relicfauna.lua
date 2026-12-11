@@ -32,7 +32,7 @@ end
 
 -- relic rooms are lit by a few dim glows, so lit bodies came out nearly black: in a relic the bodies glow softly
 -- (emissive at SELF of their colour) and read as silhouettes against the dark
-M.SELF = 0.6
+M.SELF = 0.8
 local EMIT = { body = "glow", box = "lamp" }
 function M.self_lit(parts)
   for _, q in ipairs(parts) do

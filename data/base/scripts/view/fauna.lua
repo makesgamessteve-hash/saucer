@@ -87,7 +87,7 @@ function M.parts(c, sp, tick, family, lod)
       local blink = 0.6 + 0.4 * sm.sin(t * 0.15 + i * 1.7)
       local hue = (i % 3 == 0) and acc or col
       add("spark", { x0 + sm.cos(a) * r, y0 + sm.sin(a * 1.7) * spread * 0.4, z0 + sm.sin(a) * r },
-          (q == "scatter" and 0.16 or 0.09) + sp.size, { hue[1] * blink, hue[2] * blink, hue[3] * blink, 0.95 })
+          (q == "scatter" and 0.3 or 0.09) + sp.size, { hue[1] * blink, hue[2] * blink, hue[3] * blink, 0.95 })
     end
     return out
   end
@@ -156,26 +156,32 @@ function M.parts(c, sp, tick, family, lod)
   end
   if q == "swim" then
     -- a hall leviathan: a long whale body that undulates, pectoral fins, a wide tail fluke, rows of lit portholes
-    local n = lod and 4 or 6
+    -- (a smooth spindle of overlapping segments, a glowing dorsal ridge and big portholes so it reads as one whale)
+    local n = lod and 6 or 10
     local tail
     for i = 0, n - 1 do
       local k = i / (n - 1)
       local sway = sm.sin(t * 0.01 - k * 2) * s * 0.04 * k
-      local w = s * (0.22 - 0.15 * k) * (i == 0 and 0.85 or 1)
-      local f = s * (0.35 - k * 0.8)
-      add("body", at(sway, -k * s * 0.03, f), { w, w * 0.8, s * 0.22 }, (i % 2 == 0) and body or shade)
-      det("glow", at(sway - w * 0.48, -w * 0.05, f), s * 0.012, glow)
-      det("glow", at(sway + w * 0.48, -w * 0.05, f), s * 0.012, glow)
+      local w = s * (0.24 * (1 - k) ^ 0.6 + 0.045) * (i == 0 and 0.95 or 1)
+      local f = s * (0.38 - k * 0.85)
+      add("body", at(sway, -k * s * 0.03, f), { w, w * 0.8, s * 0.2 }, (i % 3 == 1) and shade or body)
+      det("glow", at(sway - w * 0.5, -w * 0.05, f), s * 0.018, glow)
+      det("glow", at(sway + w * 0.5, -w * 0.05, f), s * 0.018, glow)
+      det("glow", at(sway, w * 0.4 - k * s * 0.03, f), s * 0.014, glow)
       tail = { sway, -k * s * 0.03, f }
     end
     det("body", at(0, -s * 0.06, s * 0.15), { s * 0.3, s * 0.08, s * 0.5 }, light)
+    -- the head: a blunt brow, a pale jaw with a dark mouth line, big lit eyes, a tall dorsal fin (readable head-on)
+    add("body", at(0, s * 0.02, s * 0.44), { s * 0.2, s * 0.15, s * 0.14 }, light)
+    det("box", at(0, -s * 0.05, s * 0.478), { s * 0.1, s * 0.008, s * 0.01 }, { 0.03, 0.03, 0.05, 1 })
+    add("box", at(0, s * 0.14, s * 0.06), { s * 0.012, s * 0.11, s * 0.14 }, shade, 0, -0.35)
     local fin = sm.sin(t * 0.012) * 0.25
-    wing("box", -1, -s * 0.15, -s * 0.05, s * 0.12, -0.3 + fin, s * 0.22, s * 0.015, s * 0.1, shade, true)
-    wing("box", 1, s * 0.15, -s * 0.05, s * 0.12, -0.3 + fin, s * 0.22, s * 0.015, s * 0.1, shade, true)
+    wing("box", -1, -s * 0.15, -s * 0.05, s * 0.12, -0.3 + fin, s * 0.3, s * 0.02, s * 0.12, shade, true)
+    wing("box", 1, s * 0.15, -s * 0.05, s * 0.12, -0.3 + fin, s * 0.3, s * 0.02, s * 0.12, shade, true)
     add("box", at(tail[1], tail[2] + sm.sin(t * 0.01) * s * 0.03, tail[3] - s * 0.12), { s * 0.4, s * 0.015, s * 0.1 }, shade,
         0, 0.2 * sm.sin(t * 0.01))
-    add("glow", at(-s * 0.13, s * 0.03, s * 0.42), s * 0.025, glow)
-    add("glow", at(s * 0.13, s * 0.03, s * 0.42), s * 0.025, glow)
+    add("glow", at(-s * 0.085, s * 0.035, s * 0.465), s * 0.026, glow)
+    add("glow", at(s * 0.085, s * 0.035, s * 0.465), s * 0.026, glow)
     return out
   end
   if q == "drift" then

@@ -56,7 +56,7 @@ return {
       weight = 3, color = { 0.55, 0.8, 0.9 }, accent = { 1.0, 0.5, 0.3 } },
     { id = "hall_leviathan", name = "Hall leviathan", size = 80, class = "giant", temper = "curious", quirk = "swim",
       homes = { "relic_hall", "relic_core" }, count = { 1, 2 }, fly = { 20, 120 }, speed = 0.5, notice = 160, keep = 40,
-      push = 0.5, weight = 4, color = { 0.35, 0.4, 0.45 }, accent = { 0.9, 0.95, 0.6 } },
+      push = 0.5, weight = 4, color = { 0.42, 0.55, 0.68 }, accent = { 0.9, 0.95, 0.6 } },
   },
   flora = {
     { id = "moss_curtain", name = "Moss curtain", size = 4, react = "part", homes = { "passage", "bar", "relic_trunk" } },
