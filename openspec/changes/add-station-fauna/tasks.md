@@ -23,7 +23,7 @@
 
 - [x] 3.1 `view/fauna.lua`: procedural bodies per body plan, family tints, gait from the tick, giants
 - [x] 3.2 Render-only flora with eye reactions; swarms as sprites; distance culling and draw caps
-- [ ] 3.3 Drawn from `view/station.lua`; view spec with the fake view; screenshots in `/workspace/saucer/fauna_shots/`
+- [x] 3.3 Drawn from `view/station.lua`; view spec with the fake view; screenshots in `/workspace/saucer/fauna_shots/`
 
 ## 4. Relic stations (phase F4)
 
