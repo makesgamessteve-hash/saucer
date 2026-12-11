@@ -770,6 +770,10 @@ Open, none scheduled (OpenSpec changes `later-followups` and
 - Co-op: the push timer counts consecutive ticks only; claims over a laggy link.
 - Tooling: see `add-tooling-followups`.
 
+In progress: `add-station-fauna` (2026-12-11): at least five curious or shy species in every station, from
+5 cm motes to giants that fill hangars and relic halls; annoyances, never hostile. Plan in
+`openspec/changes/add-station-fauna/design.md`.
+
 In progress: `add-mobile-touch-ux` (2026-11-19 mobile review): the web build fills the
 window; touch controls sized from the short side (48-72 CSS px, 8 px+ gaps) inside the safe
 area, re-laid out on rotation; a deadzoned floating stick; HUD text kept off the controls;
