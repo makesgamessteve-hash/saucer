@@ -27,7 +27,22 @@ function M.draw(v, A, ruin, show, cam, time)
                           d2 = dx * dx + dy * dy + dz * dz }
     end
   end
-  return vf.draw_herd(v, A, list, M.CAP, function(c, sp, lod) return vf.parts(c, sp, time * 60, nil, lod) end)
+  return vf.draw_herd(v, A, list, M.CAP, function(c, sp, lod) return M.self_lit(vf.parts(c, sp, time * 60, nil, lod)) end)
+end
+
+-- relic rooms are lit by a few dim glows, so lit bodies came out nearly black: in a relic the bodies glow softly
+-- (emissive at SELF of their colour) and read as silhouettes against the dark
+M.SELF = 0.6
+local EMIT = { body = "glow", box = "lamp" }
+function M.self_lit(parts)
+  for _, q in ipairs(parts) do
+    local e = EMIT[q.mesh]
+    if e then
+      local t = q.tint
+      q.mesh, q.tint = e, { t[1] * M.SELF, t[2] * M.SELF, t[3] * M.SELF, t[4] or 1 }
+    end
+  end
+  return parts
 end
 
 return M
