@@ -4,10 +4,10 @@
 
 ## 1. Catalog, rosters and spawning (phase F1)
 
-- [ ] 1.1 `data/base/station/fauna.lua`: 14 fauna and 6 flora, sizes, temperaments, quirks, homes, family skins
-- [ ] 1.2 `sim/fauna.lua` roster(seed, family|civ): >= 5 species, >= 1 curious, >= 1 shy, >= 1 small, >= 1 giant
-- [ ] 1.3 Spawn for trader / alien-wing layouts by area kind; flora spots; counts and caps; pure, own child seed
-- [ ] 1.4 `fauna_spec`: rosters over 64 seeds, every family, determinism, spots free and inside their area
+- [x] 1.1 `data/base/station/fauna.lua`: 14 fauna and 6 flora, sizes, temperaments, quirks, homes, family skins
+- [x] 1.2 `sim/fauna.lua` roster(seed, family|civ): >= 5 species, >= 1 curious, >= 1 shy, >= 1 small, >= 1 giant
+- [x] 1.3 Spawn for trader / alien-wing layouts by area kind; flora spots; counts and caps; pure, own child seed
+- [x] 1.4 `fauna_spec`: rosters over 64 seeds, every family, determinism, spots free and inside their area
 
 ## 2. On-foot AI in trader and alien stations (phase F2)
 
