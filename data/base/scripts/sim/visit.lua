@@ -193,6 +193,7 @@ end
 -- the coin has grown: you are aboard, at the hangar's space door
 local function board(state, p, ctx)
   local st = p.station
+  require("sim.faunaai").leave(state, p, require("sim.faunaai").key(p), ctx) -- add-station-fauna: refunds, drop the herd
   local bay = st.grow and st.grow.bay or 1
   p.station = false
   p.mode = "helm"
@@ -452,7 +453,9 @@ function M.step(state, p, cmd, dt, ctx)
     end
   end
   local L = M.layout(state, p)
-  if cmd:pressed("use") then M.use(state, p, ctx) end
+  if cmd:pressed("use") and (M.reach(state, p) or not require("sim.faunaai").use(state, p, L, ctx)) then
+    M.use(state, p, ctx)
+  end
   if cmd:pressed("tractor") and (st.coin == "pocket" or st.coin == "hand") then
     -- F: hold the coin out (nobody can lift it from your hand) or put it away
     if st.coin == "pocket" then
@@ -491,6 +494,8 @@ function M.step(state, p, cmd, dt, ctx)
     ctx.msg(state, p, a.name)
   end
   M.thief_step(state, p, dt, ctx)
+  -- add-station-fauna: the station's creatures (one shared herd per station)
+  require("sim.faunaai").step(state, p, dt, ctx, L)
   -- add-dock-land-eva: the bay door is the doorway to the arrival hangar
   if st.dock then require("sim.dock").station_door_step(state, p, ctx) end
 end

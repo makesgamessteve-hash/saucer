@@ -24,3 +24,21 @@ Station creatures SHALL never damage, kill or permanently take anything from a p
 #### Scenario: annoyance only
 - **WHEN** `tests/lua/fauna_spec.lua` runs "lists no hostile species"
 - **THEN** it passes
+
+### Requirement: Curious and shy behaviour on foot
+Each trader station SHALL keep one shared herd in `state.fauna`, made lazily when a player walks the station and dropped when the last one leaves; curious creatures SHALL come closer and shy ones SHALL flee and hide, deterministically.
+
+#### Scenario: shared lazy herd
+- **WHEN** `tests/lua/faunaai_spec.lua` runs "is lazy, shared and dropped when the last player leaves"
+- **THEN** it passes
+
+#### Scenario: curious and shy
+- **WHEN** `tests/lua/faunaai_spec.lua` runs "brings curious creatures closer and keeps them off you" and "sends shy creatures away and into hiding, then out again"
+- **THEN** both pass
+
+### Requirement: Annoyances, never harm
+Nudges SHALL move a player at most `tune.nudge_max` metres and never into a wall; a blocker SHALL leave a doorway within `tune.block_max` seconds, or sooner when pushed or shooed; snatched credits SHALL come back when the creature is caught, when its drop is picked up, or when the player leaves.
+
+#### Scenario: nudge, block and snatch
+- **WHEN** `tests/lua/faunaai_spec.lua` runs "nudges you a little and never into a wall", "blocks a doorway for a while and yields when pushed or shooed" and "snatches a few credits and always gives them back"
+- **THEN** they pass

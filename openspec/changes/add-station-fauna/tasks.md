@@ -11,11 +11,11 @@
 
 ## 2. On-foot AI in trader and alien stations (phase F2)
 
-- [ ] 2.1 Lazy shared herd `state.fauna[key]`, created on the first player on foot, dropped when the last leaves
-- [ ] 2.2 10 Hz staggered AI on the station nav graph: wander, curious (approach, follow, circle, perch), shy (flee, hide)
-- [ ] 2.3 Annoyances: nudge (<= 0.6 m, never into a wall), block (<= 12 s, push 1.5 s or Use shoos), snatch (credits
+- [x] 2.1 Lazy shared herd `state.fauna[key]`, created on the first player on foot, dropped when the last leaves
+- [x] 2.2 10 Hz staggered AI on the station nav graph: wander, curious (approach, follow, circle, perch), shy (flee, hide)
+- [x] 2.3 Annoyances: nudge (<= 0.6 m, never into a wall), block (<= 12 s, push 1.5 s or Use shoos), snatch (credits
       always come back), swarm; Use pets a curious creature
-- [ ] 2.4 Wired into `visit.step` after the walk; co-op: nearest player drives each creature
+- [x] 2.4 Wired into `visit.step` after the walk; co-op: nearest player drives each creature
 - [ ] 2.5 Specs: AI determinism, no hostility, nudge bounds, block timeout, snatch refund on leaving, save round trip,
       restore-every-tick, co-op shared herd; `tests/game/fauna.lua`
 
