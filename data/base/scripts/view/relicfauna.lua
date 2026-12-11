@@ -99,36 +99,21 @@ function M.pose(c, sp, t, eye, mn, mx)
   return p0, sm.atan2(dx, dz), mode, scale
 end
 
-local function emit(v, A, part)
-  if part.mesh == "spark" then
-    require("view.sprites").spark(v, A, part.pos, part.scale, { tint = part.tint })
-    return
-  end
-  local sc = part.scale
-  if type(sc) == "number" then sc = { sc, sc, sc } end
-  v:mesh(part.mesh == "sphere" and (A.sphere or A.unit) or A.unit,
-         { pos = part.pos, scale = sc, tint = part.tint, yaw = part.yaw, roll = part.roll,
-           ghost = part.tint and part.tint[4] and part.tint[4] < 0.99 or nil })
-end
-
--- draw the creatures in the shown rooms -> draw calls
+-- draw the creatures in the shown rooms, nearest first, whole or not at all under the cap -> draw calls
 function M.draw(v, A, ruin, show, cam, time)
-  local n = 0
   local set = M.of(ruin)
+  local list = {}
   for _, c in ipairs(set.herd) do
-    if show[c.room] and n < M.CAP then
+    if show[c.room] then
       local sp = fauna.species(c.sp)
       local mn, mx = box(ruin, ruin.rooms[c.room])
       local pos, yaw, mode, scale = M.pose(c, sp, time, cam.pos, mn, mx)
-      for _, part in ipairs(vf.parts({ pos = pos, yaw = yaw, mode = mode, scale = scale, phase = c.phase }, sp, time * 60)) do
-        if n < M.CAP then
-          emit(v, A, part)
-          n = n + 1
-        end
-      end
+      local dx, dy, dz = pos[1] - cam.pos[1], pos[2] - cam.pos[2], pos[3] - cam.pos[3]
+      list[#list + 1] = { c = { pos = pos, yaw = yaw, mode = mode, scale = scale, phase = c.phase }, sp = sp,
+                          d2 = dx * dx + dy * dy + dz * dz }
     end
   end
-  return n
+  return vf.draw_herd(v, A, list, M.CAP, function(c, sp, lod) return vf.parts(c, sp, time * 60, nil, lod) end)
 end
 
 return M

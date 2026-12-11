@@ -32,6 +32,27 @@ describe("fauna view", function()
     local ray = vf.parts({ pos = { 0, 10, 0 }, yaw = 0, scale = 1, mode = "wander" }, fauna.species("hangar_ray"), 0)
     expect(ray[2].scale[1] > 6).to_be(true)
   end)
+  it("drops detail far off and draws whole creatures nearest first under the cap", function()
+    for _, sp in ipairs(fauna.catalog().fauna) do
+      local c = { pos = { 0, 2, 0 }, yaw = 0, scale = 1, mode = "wander" }
+      expect(#vf.parts(c, sp, 30, nil, true) <= #vf.parts(c, sp, 30)).to_be(true)
+    end
+    local A = require("view.assets").init()
+    local calls = 0
+    local v = { mesh = function() calls = calls + 1 end, billboard = function() calls = calls + 1 end }
+    local hound = fauna.species("mop_hound")
+    local list = {}
+    for i = 1, 12 do list[#list + 1] = { c = { pos = { i, 0, 0 }, yaw = 0, mode = "wander" }, sp = hound, d2 = (13 - i) ^ 2 } end
+    local full = #vf.parts(list[1].c, hound, 0)
+    local lod = #vf.parts(list[1].c, hound, 0, nil, true)
+    local n = vf.draw_herd(v, A, list, full + lod, function(c, sp, l) return vf.parts(c, sp, 0, nil, l) end)
+    expect(n).to_be(full + lod)
+    expect(calls).to_be(n)
+    expect(list[1].d2 <= list[2].d2).to_be(true)
+    -- a creature that only fits without its detail
+    local one = { { c = { pos = { 0, 0, 0 }, yaw = 0, mode = "idle" }, sp = hound, d2 = 1 } }
+    expect(vf.draw_herd(v, A, one, lod, function(c, sp, l) return vf.parts(c, sp, 0, nil, l) end)).to_be(lod)
+  end)
   it("lets the plants react to the eye", function()
     for _, f in ipairs(fauna.catalog().flora) do
       local pl = { pos = { 0, 0, 0 }, scale = 1, phase = 1 }
