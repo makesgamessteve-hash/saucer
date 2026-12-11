@@ -186,3 +186,14 @@ State per creature (plain data): `{ id, sp, pos = {x, y, z}, yaw, home, mode, t,
 - Blockers hold a doorway for at most 12 s.
 - Creatures cannot be hurt, caught (except the snatcher) or taken home; no link to pets yet.
 - Herds reset when everyone leaves a station (positions are not remembered between visits).
+
+## 16. Status (2026-12-11, 02:00 Europe/Warsaw)
+
+- F0 plan, F1 catalog/rosters/spawning, F2 on-foot herd AI, F3 station view: done, with `fauna_spec`, `faunaai_spec`,
+  `fauna_view_spec`. Station screenshots in `/workspace/saucer/fauna_shots/` (box only).
+- F4 part 1 done: relic rosters and render-only creatures that react to the eye (`view/relicfauna.lua`,
+  `relicfauna_spec`). Open: soft push on the Villa, a leviathan lying across a hall door, dome limpets riding the dome
+  (sim work, 4.3), a relic game test, relic screenshots (the shot script's free camera did not take at the helm).
+- Open from F2: `tests/game/fauna.lua`; leaving a station by the docked bay door does not go through `board`, so a
+  herd may linger in `state.fauna` until the next station visit of that seed (credits are still refunded only via
+  `board`); creature tint by builder civ in relics (families only for now).
