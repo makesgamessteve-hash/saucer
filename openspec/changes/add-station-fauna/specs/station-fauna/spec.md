@@ -42,3 +42,14 @@ Nudges SHALL move a player at most `tune.nudge_max` metres and never into a wall
 #### Scenario: nudge, block and snatch
 - **WHEN** `tests/lua/faunaai_spec.lua` runs "nudges you a little and never into a wall", "blocks a doorway for a while and yields when pushed or shooed" and "snatches a few credits and always gives them back"
 - **THEN** they pass
+
+### Requirement: Relic creatures
+Every relic station SHALL get a roster of at least five species with a giant, a curious and a shy one, placed in rooms of their home kinds; in this phase they SHALL be render-only, stay inside their room and react to the eye without touching the state.
+
+#### Scenario: relic rosters and poses
+- **WHEN** `tests/lua/relicfauna_spec.lua` runs "gives every relic at least five species with a giant, a curious and a shy one" and "keeps every creature inside its room and reacts to the eye"
+- **THEN** both pass
+
+#### Scenario: render-only
+- **WHEN** `tests/lua/relicfauna_spec.lua` runs "draws in the shown rooms only and never touches the state"
+- **THEN** it passes

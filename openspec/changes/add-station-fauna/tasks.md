@@ -27,10 +27,10 @@
 
 ## 4. Relic stations (phase F4)
 
-- [ ] 4.1 Relic rosters from the builder civ; spawns per room kind (halls, trunks, shafts, chambers, the heart)
-- [ ] 4.2 Flying AI around the Villa: leviathans that swim alongside, shoals that part, dome limpets, shy lantern moths
+- [x] 4.1 Relic rosters from the builder civ; spawns per room kind (halls, trunks, shafts, chambers, the heart)
+- [x] 4.2 (render-only first cut, reacting to the eye) Flying AI around the Villa: leviathans that swim alongside, shoals that part, dome limpets, shy lantern moths
 - [ ] 4.3 Soft push on the saucer (no hull damage), a giant that sits across a hall door for a few seconds
-- [ ] 4.4 Drawn from `view/relic.lua` with room visibility; specs and a relic game test
+- [x] 4.4 (view and specs; relic game test pending) Drawn from `view/relic.lua` with room visibility; specs and a relic game test
 
 ## 5. Polish and gate (phase F5)
 
