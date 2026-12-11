@@ -31,6 +31,11 @@ T.assert(#species >= 5 and cur and shy, "five species or more, curious and shy")
 local before = {}
 for k, c in ipairs(h.herd) do before[k] = { c.pos[1], c.pos[3] } end
 T.wait(600)
+-- re-read the state: under --restore-every-tick the old tables are stale copies
+st = T.state()
+p = st.players[1]
+h = ai.herd(st, p)
+T.assert(h ~= nil and #h.herd > 0, "the herd is still out")
 local moved = 0
 for k, c in ipairs(h.herd) do
   if before[k] and (math.abs(c.pos[1] - before[k][1]) + math.abs(c.pos[3] - before[k][2])) > 0.05 then moved = moved + 1 end
