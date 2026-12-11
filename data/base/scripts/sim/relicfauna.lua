@@ -86,14 +86,17 @@ function M.lying(c, sp, t) return sp.quirk == "swim" and ((t + (c.phase or 0)) %
 -- where creature c is at time t for the eye -> pos, yaw, mode, scale (pure; inside the room's box, or across its
 -- door while it lies there, or on the dome of the saucer at `ship` while it rides)
 function M.pose(c, sp, t, eye, mn, mx, door, ship)
-  if door and M.lying(c, sp, t) then
-    local p, n = door[1], door[2]
-    local scale = c.scale * 0.5
-    return { p[1] + n[1] * 4, p[2], p[3] + n[3] * 4 }, sm.atan2(n[3], -n[1]), "lie", scale
-  end
   local dims = { mx[1] - mn[1], mx[2] - mn[2], mx[3] - mn[3] }
   local small = math.min(dims[1], dims[2], dims[3])
   local scale = c.scale * math.min(1, small * 0.5 / sp.size)
+  if door and M.lying(c, sp, t) then
+    -- across the door at the same size it swims in the room, its belly just inside the wall
+    local p, n = door[1], door[2]
+    local off = math.max(4, sp.size * scale * 0.15)
+    local q = { p[1] + n[1] * off, p[2], p[3] + n[3] * off }
+    for k = 1, 3 do q[k] = math.max(mn[k], math.min(mx[k], q[k])) end
+    return q, sm.atan2(n[3], -n[1]), "lie", scale
+  end
   local m = math.min(sp.size * scale * 0.6, small * 0.45)
   local function base(tt)
     local w = (c.speed or 1) * 0.02 * (fauna.LARGE[sp.class] and 0.5 or 1)

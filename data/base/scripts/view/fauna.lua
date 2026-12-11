@@ -226,11 +226,12 @@ function M.parts(c, sp, tick, family, lod)
     local leg = s * 0.55
     for side = -1, 1, 2 do
       local sw = step * 0.35 * side
-      add("box", at(side * 0.1 * s, leg * 0.25, sm.sin(sw) * leg * 0.25), { 0.04 * s, leg * 0.5, 0.04 * s }, shade, 0, sw)
-      add("box", at(side * 0.1 * s, leg * 0.75, 0), { 0.05 * s, leg * 0.5, 0.05 * s }, shade, 0, -sw * 0.5)
-      det("box", at(side * 0.1 * s, 0.02 * s, sm.sin(sw) * leg * 0.5 + 0.06 * s), { 0.1 * s, 0.02 * s, 0.14 * s }, shade)
+      -- (thin lit legs read nearly black in the shade colour: the legs take the light tint, the feet the accent)
+      add("box", at(side * 0.1 * s, leg * 0.25, sm.sin(sw) * leg * 0.25), { 0.04 * s, leg * 0.5, 0.04 * s }, light, 0, sw)
+      add("box", at(side * 0.1 * s, leg * 0.75, 0), { 0.05 * s, leg * 0.5, 0.05 * s }, light, 0, -sw * 0.5)
+      det("box", at(side * 0.1 * s, 0.02 * s, sm.sin(sw) * leg * 0.5 + 0.06 * s), { 0.1 * s, 0.02 * s, 0.14 * s }, glow)
     end
-    add("body", at(0, leg + 0.1 * s, 0), { 0.32 * s, 0.24 * s, 0.45 * s }, body)
+    add("body", at(0, leg + 0.1 * s, 0), { 0.32 * s, 0.24 * s, 0.45 * s }, light)
     det("box", at(0, leg + 0.12 * s, -0.25 * s), { 0.22 * s, 0.06 * s, 0.18 * s }, light, 0, 0.5)
     local bob = moving and 0.03 * s * sm.sin(t * 0.6) or 0
     add("body", at(0, leg + 0.28 * s, 0.17 * s), 0.09 * s, body)
