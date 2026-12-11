@@ -44,7 +44,7 @@ Nudges SHALL move a player at most `tune.nudge_max` metres and never into a wall
 - **THEN** they pass
 
 ### Requirement: Relic creatures
-Every relic station SHALL get a roster of at least five species with a giant, a curious and a shy one, placed in rooms of their home kinds; in this phase they SHALL be render-only, stay inside their room and react to the eye without touching the state.
+Every relic station SHALL get a roster of at least five species with a giant, a curious and a shy one, placed in rooms of their home kinds; their poses SHALL be pure functions of the relic's seed, the time and the eye, so they stay inside their room (or across its door) and react to the eye without being stored in the state.
 
 #### Scenario: relic rosters and poses
 - **WHEN** `tests/lua/relicfauna_spec.lua` runs "gives every relic at least five species with a giant, a curious and a shy one" and "keeps every creature inside its room and reacts to the eye"
@@ -52,4 +52,18 @@ Every relic station SHALL get a roster of at least five species with a giant, a 
 
 #### Scenario: render-only
 - **WHEN** `tests/lua/relicfauna_spec.lua` runs "draws in the shown rooms only and never touches the state"
+- **THEN** it passes
+
+### Requirement: Relic soft push
+Leviathans and bale drifters SHALL press the Villa gently aside inside a relic (a capped velocity nudge, never hull damage, never outside a relic), a hall leviathan SHALL lie across its hall's door for at most `LIE` seconds, and dome limpets SHALL ride the saucer's dome while it is near.
+
+#### Scenario: push, lie and ride
+- **WHEN** `tests/lua/relicfauna_spec.lua` runs "presses the saucer gently aside inside a relic, never anywhere else" and "lays a leviathan across its hall door for at most LIE seconds, and limpets ride the dome"
+- **THEN** both pass
+
+### Requirement: Fauna budgets
+A station herd SHALL make at most 6 AI decisions per tick and at most 4 path searches per second, and SHALL stay under 8 KB as plain data.
+
+#### Scenario: work counters
+- **WHEN** `tests/lua/faunaai_spec.lua` runs "keeps to its budgets"
 - **THEN** it passes

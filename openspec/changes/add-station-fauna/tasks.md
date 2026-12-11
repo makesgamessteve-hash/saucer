@@ -35,9 +35,11 @@
 
 ## 5. Polish and gate (phase F5)
 
-- [ ] 5.1 Budgets measured (work counters), on-foot relic pockets get small critters
+- [x] 5.1 Budgets measured (work counters, `faunaai_spec` "keeps to its budgets": <= 6 AI decisions per tick, path
+      searches <= 4/s, herd < 8 KB); on-foot relic pocket critters moved to 6.2 (later)
 - [ ] 5.2 ROADMAP entry; `openspec validate --all --strict`; Lua and C coverage >= 95 %; full ctest with seed-42 replays
 
 ## 6. Later (not in this change)
 
 - [ ] 6.1 Planet flora and fauna (design §13), moved to `later-followups` when this change is archived
+- [ ] 6.2 Small critters in the short on-foot relic pockets

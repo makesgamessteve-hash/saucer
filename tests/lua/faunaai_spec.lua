@@ -232,4 +232,31 @@ describe("station herd", function()
     end
     expect(c.pos[2] > 20).to_be(true)
   end)
+  -- design.md §11: work counters stand in for the 0.15 ms per tick budget (AI decisions per tick <= 6, path
+  -- searches per second <= 4) and the herd stays under 8 KB as plain data
+  it("keeps to its budgets", function()
+    local st, p, L = on_foot()
+    ticks(st, p, L, 2)
+    local h = ai.herd(st, p)
+    local worst, paths = 0, 0
+    for _ = 1, 600 do
+      ai.reset_work()
+      ticks(st, p, L, 1)
+      worst = math.max(worst, ai.work.ai)
+      paths = paths + ai.work.path
+    end
+    expect(worst <= 6).to_be(true)
+    expect(paths <= 4 * 10).to_be(true)
+    local function size(v)
+      local t = type(v)
+      if t == "table" then
+        local n = 2
+        for k, x in pairs(v) do n = n + size(k) + size(x) + 2 end
+        return n
+      elseif t == "string" then return #v + 2 end
+      return #tostring(v)
+    end
+    expect(#h.herd >= 5).to_be(true)
+    expect(size(h) < 8192).to_be(true)
+  end)
 end)

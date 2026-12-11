@@ -774,8 +774,8 @@ In progress: `add-station-fauna` (2026-12-11): at least five curious or shy spec
 5 cm motes to giants that fill hangars and relic halls; annoyances, never hostile. Plan in
 `openspec/changes/add-station-fauna/design.md`. Done on `station-fauna-plan`: F1 catalog and rosters, F2 on-foot
 AI in trader and alien stations, F3 the station view, F4 relic creatures (soft push on the Villa, a leviathan across
-a hall door for at most 10 s, dome limpets) with game tests `game_fauna` and `game_relicfauna`. Left: F5 budgets,
-relic pocket critters and the full gate.
+a hall door for at most 10 s, dome limpets) with game tests `game_fauna` and `game_relicfauna`. F5: budgets checked by
+work counters; seed-42 replays keep their hashes. Later: critters in the on-foot relic pockets, planet life.
 
 In progress: `add-mobile-touch-ux` (2026-11-19 mobile review): the web build fills the
 window; touch controls sized from the short side (48-72 CSS px, 8 px+ gaps) inside the safe
