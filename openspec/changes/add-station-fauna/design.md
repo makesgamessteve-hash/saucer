@@ -194,6 +194,6 @@ State per creature (plain data): `{ id, sp, pos = {x, y, z}, yaw, home, mode, t,
 - F4 part 1 done: relic rosters and render-only creatures that react to the eye (`view/relicfauna.lua`,
   `relicfauna_spec`). Open: soft push on the Villa, a leviathan lying across a hall door, dome limpets riding the dome
   (sim work, 4.3), a relic game test, relic screenshots (the shot script's free camera did not take at the helm).
-- Open from F2: `tests/game/fauna.lua`; leaving a station by the docked bay door does not go through `board`, so a
+- Open from F2: `tests/game/fauna.lua`. (Fixed: leaving by the docked bay door now also refunds and drops the herd.) Was: a
   herd may linger in `state.fauna` until the next station visit of that seed (credits are still refunded only via
   `board`); creature tint by builder civ in relics (families only for now).
