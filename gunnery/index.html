@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gunnery</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect fill='%231c1814' width='16' height='16'/%3E%3Crect fill='%23e4b15a' x='2' y='7' width='12' height='3'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="view" width="1280" height="720"></canvas>
+  <div id="vignette"></div>
+  <div id="hurt"></div>
+
+  <div id="hud" hidden>
+    <div id="status">
+      <div class="hp-row">
+        <span class="k">HP</span>
+        <div class="bar"><div id="hp-fill"></div></div>
+        <span id="hp-num">100</span>
+      </div>
+      <div class="row"><span class="k">Score</span> <b id="score">0</b></div>
+      <div class="row"><span class="k">Wave</span> <b id="wave">1</b></div>
+    </div>
+    <div id="seedbox"><span class="k">Seed</span> <b id="seed-read">------</b></div>
+    <div id="gun">
+      <div id="gun-name">—</div>
+      <div id="gun-stats"></div>
+      <div id="gun-effects"></div>
+      <div id="gun-feed">
+        <span id="feed-label">Mag</span>
+        <div class="bar thin"><div id="feed-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint" hidden>WASD or arrows to move · mouse to aim · click or space to shoot</div>
+
+  <div id="banner" hidden>
+    <div id="banner-title"></div>
+    <div id="banner-sub"></div>
+  </div>
+  <div id="paused" hidden>Paused</div>
+
+  <form id="card">
+    <div class="panel">
+      <h1 id="card-title">Gunnery</h1>
+      <p id="card-copy">Shoot endless waves of strange hostiles. Every gun is generated, and every gun does something you can see.</p>
+      <label for="seed">Seed <input id="seed" maxlength="24" spellcheck="false" autocomplete="off"></label>
+      <button id="play-btn" type="submit">Start</button>
+      <p id="card-fine" class="fine">WASD or arrows move. Mouse aims. Click or space shoots. Walk over a crate to take the next gun.</p>
+    </div>
+  </form>
+</div>
+<noscript>Gunnery needs JavaScript. It is one folder of local files and does not use the network.</noscript>
+<script src="game.js"></script>
+</body>
+</html>
